@@ -1,6 +1,6 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { callerShare, CALLER_MIN_X, JUP_CUT, CASHBACK_PCT, POINTS, MILESTONES, MOONSHOT_FROM_X, moonshotMinMc } from '@/lib/fees/model';
+import { callerShare, followerInProfit, CALLER_MIN_X, JUP_CUT, CASHBACK_PCT, POINTS, MILESTONES, MOONSHOT_FROM_X, moonshotMinMc } from '@/lib/fees/model';
 
 /**
  * Feeds this minute's MC readings into each call's rolling average (posts.x_avg / peak_x).
@@ -15,11 +15,11 @@ export async function sampleCalls(db: SupabaseClient, samples: { id: string; x: 
 }
 
 type Call = {
-  id: string; profile_id: string; mint: string; created_at: string; peak_x: number;
+  id: string; profile_id: string; mint: string; created_at: string; peak_x: number; x_avg: number | null;
   buy_sig: string | null; qualified_at: string; target_at: string | null;
   profiles: { wallet_address: string | null } | null;
 };
-type Buy = { signature: string; profile_id: string; call_ref: string; fee_usd: number; created_at: string };
+type Buy = { signature: string; profile_id: string; call_ref: string; fee_usd: number; created_at: string; call_x?: number | null };
 
 /**
  * Turns buys that came through qualified calls (held 2X) into caller earnings.
@@ -28,19 +28,20 @@ type Buy = { signature: string; profile_id: string; call_ref: string; fee_usd: n
 export async function settleEarnings(db: SupabaseClient): Promise<{ credited: number; usd: number }> {
   const since = new Date(Date.now() - 30 * 864e5).toISOString();
   const { data: calls, error } = await db.from('posts')
-    .select('id, profile_id, mint, created_at, peak_x, buy_sig, qualified_at, target_at, profiles!inner(wallet_address)')
+    .select('id, profile_id, mint, created_at, peak_x, x_avg, buy_sig, qualified_at, target_at, profiles!inner(wallet_address)')
     .eq('kind', 'meme').is('deleted_at', null).not('qualified_at', 'is', null).gte('created_at', since)
     .gte('peak_x', CALLER_MIN_X).limit(500);
   if (error || !calls?.length) return { credited: 0, usd: 0 };
   const byId = new Map((calls as unknown as Call[]).map((c) => [c.id, c]));
 
-  const { data: buys } = await db.from('transactions')
-    .select('signature, profile_id, call_ref, fee_usd, created_at')
+  const buyQ = (cols: string) => db.from('transactions').select(cols)
     .eq('kind', 'buy').eq('verified', true).gt('fee_usd', 0).in('call_ref', [...byId.keys()]).limit(5000);
+  let { data: buys, error: eb } = await buyQ('signature, profile_id, call_ref, fee_usd, created_at, call_x');
+  if (eb && /call_x/.test(eb.message)) ({ data: buys } = await buyQ('signature, profile_id, call_ref, fee_usd, created_at')); // migration 0028 not run yet
   if (!buys?.length) return { credited: 0, usd: 0 };
 
   // Skip trades already credited.
-  const sigs = (buys as Buy[]).map((b) => b.signature);
+  const sigs = (buys as unknown as Buy[]).map((b) => b.signature);
   const { data: done } = await db.from('earnings').select('tx_signature').in('tx_signature', sigs);
   const seen = new Set((done || []).map((d: { tx_signature: string }) => d.tx_signature));
 
@@ -58,12 +59,13 @@ export async function settleEarnings(db: SupabaseClient): Promise<{ credited: nu
   }
 
   const rows: Record<string, unknown>[] = [];
-  for (const b of buys as Buy[]) {
+  for (const b of buys as unknown as Buy[]) {
     if (seen.has(b.signature)) continue;
     const c = byId.get(b.call_ref);
     if (!c || b.profile_id === c.profile_id) continue;          // your own buys never pay you
     if (!c.profiles?.wallet_address) continue;                   // nowhere to pay (e.g. a Telegram group's profile)
     if (Date.parse(b.created_at) < Date.parse(c.created_at)) continue;
+    if (!followerInProfit(b.call_x, c.x_avg, b.created_at)) continue; // follower not in profit (yet): caller waits
     const boughtIn = !!c.buy_sig && !(await sold(c));
     const share = callerShare(Number(c.peak_x), boughtIn);
     const usd = Number(b.fee_usd) * (1 - JUP_CUT) * (share / 100);

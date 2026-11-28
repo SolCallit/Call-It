@@ -19,7 +19,7 @@ export const DOCS_MD = `# Callit Docs
 | Step | What happens |
 |---|---|
 | 1. You call | Entry market cap stamped, target and thesis saved, tracked in public. Calls are free. |
-| 2. Others buy | Every buy someone else makes through your call earns you part of Callit's fee on that buy. |
+| 2. Others buy | Every buy someone else makes through your call earns you part of Callit's fee on that buy, once that buyer is in profit. |
 | 3. Hit target | When your call holds its target on the rolling-average market cap (a wick doesn't count), your earnings are sent to your wallet in SOL, usually within a minute. No target set: it pays at 2X. |
 | 4. Keep earning | Every buy after that keeps paying, automatically. |
 | 5. Hold for more | Keep holding after target and a hold bonus of up to +20% builds on every buy your call brought in. It locks when you sell out. |
@@ -27,6 +27,8 @@ export const DOCS_MD = `# Callit Docs
 - **Bought in and held to target:** 20% of Callit's fee on those buys, rising to 30% on bigger runs.
 - **Didn't buy, or sold before target:** 5%.
 - **Hold bonus, up to +20% more:** once your target pays, keep holding. While your bag is worth **$50+**, a bonus builds on *all* the buy fees your call brought in, before and after target. Hold your full bag for 72 hours with the token at or above your target and you get the full +20%. Partial sells or a token that bleeds below target slow it down. Bought under $50? It starts counting once your bag grows past $50. Selling out is your stop sign: the bonus locks in and lands in your earnings (it also locks 7 days after target). Max total: 50%. It's checked on-chain, so selling from another wallet app counts as selling.
+- **You win when your followers win.** A buy through your call only pays you once that buyer is in profit: an hour or more after they buy, the call's rolling-average market cap has to be back at or above where they got in. Shill people into the top and watch them bleed, and you earn nothing on those buys. The same rule decides which buys count toward your hold bonus.
+- **Follower PnL is public.** Every call card shows how many people bought through it and how they're doing on average right now.
 - **Your own buys never pay you**, so the only way to earn is a call other traders believe in. Slop calls earn nothing.
 - **No caps.** Callers are paid 24/7, as much as they earn.
 - Sells never pay callers.

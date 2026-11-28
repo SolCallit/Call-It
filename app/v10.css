@@ -1119,3 +1119,6 @@ html:has(body.lock){overflow:hidden}
  body.bars-off .fab,body.bars-off .mfab{translate:0 120px;opacity:0;visibility:hidden;animation:none;pointer-events:none}
  .kb-open .fab,.kb-open .mfab,body:has(.scrim .modal) .fab,body:has(.scrim .modal) .mfab{opacity:0;visibility:hidden;animation:none;pointer-events:none}
 }
+
+/* Follower health line on call cards */
+.brought b.dn{color:var(--down,#FF6B8A)}

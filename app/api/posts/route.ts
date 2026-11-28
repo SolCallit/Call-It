@@ -140,7 +140,29 @@ export async function GET(req: Request) {
     for (const id of ids) brought[id] ||= { usd: 0, buyers: 0, earned: 0 };
   }
 
+  // Follower health, public on every call: how many people bought through the call and how they're doing
+  // on average right now (USD-weighted, from the call's rolling-average X vs. the X when each of them bought).
+  const fol: Record<string, { n: number; pct: number }> = {};
+  const memeRows = rows.filter((r) => r.kind === 'meme');
+  if (memeRows.length) {
+    const ids = memeRows.map((r) => r.id as string);
+    const meta = new Map(memeRows.map((r) => [r.id as string, { owner: r.profile_id as string, x: Number(r.x_avg) }]));
+    const { data: fb, error: fe } = await db.from('transactions').select('profile_id, call_ref, usd_value, call_x')
+      .eq('kind', 'buy').eq('verified', true).in('call_ref', ids).not('call_x', 'is', null).limit(5000);
+    if (!fe) {
+      const acc: Record<string, { w: number; r: number; who: Set<string> }> = {};
+      for (const t of (fb || []) as { profile_id: string; call_ref: string; usd_value: number | null; call_x: number }[]) {
+        const m = meta.get(t.call_ref), cx = Number(t.call_x), w = Number(t.usd_value) || 0;
+        if (!m || t.profile_id === m.owner || !(cx > 0) || !(m.x > 0) || !(w > 0)) continue;
+        const a = (acc[t.call_ref] ||= { w: 0, r: 0, who: new Set() });
+        a.w += w; a.r += w * (m.x / cx - 1); a.who.add(t.profile_id);
+      }
+      for (const [id, a] of Object.entries(acc)) fol[id] = { n: a.who.size, pct: Math.round((a.r / a.w) * 1000) / 10 };
+    } // migration 0028 not run yet: no follower stats
+  }
+
   const posts = rows.map(({ profiles, profile_id: _p, ...r }) => ({
+    fol: fol[r.id] ?? null,
     brought: brought[r.id] ?? null,
     ...r,
     sold_pct: sold[r.id]?.pct ?? null,

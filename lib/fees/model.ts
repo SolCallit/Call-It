@@ -52,6 +52,24 @@ export const HOLD = {
   sampleMin: 5,
 };
 export const holdOn = () => process.env.HOLD_BONUS !== '0';
+
+/**
+ * Follower health: a caller only earns on a follower's buy once that follower is in profit.
+ * Every buy through a call stores the call's rolling-average X at that moment (transactions.call_x).
+ * From FOLLOWER.minMin after the buy, the first time the call's rolling-average X is at or above that
+ * snapshot, the buy pays the caller (and counts toward the hold bonus). Never back in profit, never paid:
+ * the fee stays in Treasury & growth. Stops callers getting paid for shilling followers into the top.
+ * Buys without a snapshot (before migration 0028) keep the old rule. FOLLOWER_HEALTH=0 switches it off.
+ */
+export const FOLLOWER = { minMin: 60 };
+export const followerOn = () => process.env.FOLLOWER_HEALTH !== '0';
+export function followerInProfit(callX: number | null | undefined, xNow: number | null | undefined, boughtAt: string | number): boolean {
+  if (!followerOn()) return true;
+  const cx = Number(callX);
+  if (!(cx > 0)) return true; // no snapshot: old rule
+  if (Date.now() - new Date(boughtAt).getTime() < FOLLOWER.minMin * 60_000) return false;
+  return Number(xNow) >= cx;
+}
 export const holdPct = (heldMin: number) => +(HOLD.maxPct * Math.min(1, Math.max(0, heldMin) / HOLD.fullMin)).toFixed(2);
 export function callerShare(xReached: number, boughtIn = true): number {
   if (!(xReached >= CALLER_MIN_X)) return 0;

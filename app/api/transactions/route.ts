@@ -108,6 +108,15 @@ export async function POST(req: Request) {
   if (error && /fee_(bps|usd)/.test(error.message)) ({ error } = await db.from('transactions').upsert(row, { onConflict: 'signature', ignoreDuplicates: true }));
   if (error) return json({ error: 'db_write', detail: error.message }, 500);
 
+  // Follower health: stamp the call's rolling-average X at the moment of this buy, so the caller is only
+  // paid once this follower is back in profit (lib/fees/model.ts → followerInProfit).
+  if (row.kind === 'buy' && row.call_ref && /^[0-9a-f-]{36}$/i.test(row.call_ref)) {
+    const { data: cp } = await db.from('posts').select('x_avg, profile_id').eq('id', row.call_ref).maybeSingle();
+    if (cp && cp.profile_id !== me.id) {
+      const cx = Number(cp.x_avg) > 0 ? Number(cp.x_avg) : 1;
+      await db.from('transactions').update({ call_x: cx }).eq('signature', row.signature).is('call_x', null); // no-op until migration 0028
+    }
+  }
   if (row.kind === 'buy' && verified && row.call_ref && /^[0-9a-f-]{36}$/i.test(row.call_ref)) {
     await db.from('posts').update({ buy_sig: row.signature, buy_usd: row.usd_value || 0 })
       .eq('id', row.call_ref).eq('profile_id', me.id).is('buy_sig', null);

@@ -1,6 +1,6 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { HOLD, JUP_CUT, holdOn, holdPct } from '@/lib/fees/model';
+import { HOLD, JUP_CUT, holdOn, holdPct, followerInProfit } from '@/lib/fees/model';
 import { rpc } from '@/lib/solana/rpc';
 import { jupMany } from '@/lib/market/sources';
 import { alertUsers, usd as fmt } from '@/lib/push/send';
@@ -35,10 +35,15 @@ async function balance(owner: string, mint: string): Promise<number | null> {
 
 /** Sum of fees on other users' verified buys through this call. */
 async function callFees(db: SupabaseClient, p: Post): Promise<number> {
-  const { data } = await db.from('transactions').select('fee_usd')
+  const q = (cols: string) => db.from('transactions').select(cols)
     .eq('call_ref', p.id).eq('kind', 'buy').eq('verified', true).gt('fee_usd', 0)
     .neq('profile_id', p.profile_id).gte('created_at', p.created_at).limit(10000);
-  return (data || []).reduce((a: number, r: { fee_usd: number }) => a + Number(r.fee_usd), 0);
+  let { data, error } = await q('fee_usd, created_at, call_x');
+  if (error && /call_x/.test(error.message)) ({ data } = await q('fee_usd, created_at')); // migration 0028 not run yet
+  // Only buys whose followers are in profit count toward the bonus.
+  return ((data || []) as unknown as { fee_usd: number; created_at: string; call_x?: number | null }[])
+    .filter((r) => followerInProfit(r.call_x, p.x_avg, r.created_at))
+    .reduce((a, r) => a + Number(r.fee_usd), 0);
 }
 
 async function soldBeforeTarget(db: SupabaseClient, p: Post): Promise<boolean> {
