@@ -122,12 +122,6 @@ export const REFERRAL = {
 export const referralOn = () => process.env.REFERRALS !== '0';
 
 /**
- * Call points: +5 for making a call, for your first CALL_POINTS.perDay calls each UTC day. Calls are free,
- * so the daily cap is what stops spam calls from farming the board. Running calls earn far more (2X, target, milestones).
- */
-export const CALL_POINTS = { pts: 5, perDay: 3 };
-
-/**
  * Creators (viral posts). Creator points are their OWN tally: they never count toward cashback tiers, the
  * points board or caller rewards, and only creator points earn creator rewards. Stricter than callers:
  * - only regular posts (not calls), from the last CREATOR.windowDays

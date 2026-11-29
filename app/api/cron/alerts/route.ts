@@ -3,7 +3,7 @@ import { json } from '@/lib/db/me';
 import { alertUsers, bellersOf, usd } from '@/lib/push/send';
 import { jupMany, memeFlow, type LiveToken } from '@/lib/market/sources';
 import { sampleCalls, settleEarnings, creditCashback, awardPoints } from '@/lib/earnings/settle';
-import { creditReferrals, referralPoints, callPoints, creatorPoints } from '@/lib/earnings/rewards';
+import { creditReferrals, referralPoints, creatorPoints } from '@/lib/earnings/rewards';
 import { payReady } from '@/lib/payouts/payout';
 import { runHolds } from '@/lib/earnings/hold';
 import { runWatch } from '@/lib/si/watch';
@@ -79,9 +79,9 @@ export async function GET(req: Request) {
   const sampled = await sampleCalls(db, samples).catch(() => false);
   const earned = sampled ? await settleEarnings(db).catch(() => ({ credited: 0, usd: 0 })) : { credited: 0, usd: 0 };
   const [cashback, points] = await Promise.all([creditCashback(db).catch(() => null), awardPoints(db).catch(() => 0)]);
-  // Referral fee share + referral, call and creator points (each one idempotent, each one skipped until migration 0029 runs).
-  const [referrals, refPts, callPts, creatorPts] = await Promise.all([
-    creditReferrals(db).catch(() => null), referralPoints(db).catch(() => 0), callPoints(db).catch(() => 0),
+  // Referral fee share + referral and creator points (each one idempotent, each one skipped until migration 0029 runs).
+  const [referrals, refPts, creatorPts] = await Promise.all([
+    creditReferrals(db).catch(() => null), referralPoints(db).catch(() => 0),
     new Date().getMinutes() % 5 === 0 ? creatorPoints(db).catch(() => 0) : Promise.resolve(null),
   ]);
   // Hold bonus: open holds on fresh target hits, add held time, lock it in when the caller sells out.
@@ -99,5 +99,5 @@ export async function GET(req: Request) {
         buy_5m: f.win.m5.buy, sell_5m: f.win.m5.sell, buy_1h: f.win.h1.buy, sell_1h: f.win.h1.sell, tokens: f.tokens });
     }
   } catch { /* radar history is best-effort */ }
-  return json({ ok: true, bells: bells?.length || 0, calls: calls?.length || 0, sent, earnings: earned, cashback, points, referrals, refPts, callPts, creatorPts, holds, si, paid });
+  return json({ ok: true, bells: bells?.length || 0, calls: calls?.length || 0, sent, earnings: earned, cashback, points, referrals, refPts, creatorPts, holds, si, paid });
 }

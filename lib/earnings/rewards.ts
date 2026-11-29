@@ -1,6 +1,6 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { JUP_CUT, REFERRAL, REFERRAL_PCT, referralOn, CALL_POINTS, CREATOR, creatorOn } from '@/lib/fees/model';
+import { JUP_CUT, REFERRAL, REFERRAL_PCT, referralOn, CREATOR, creatorOn } from '@/lib/fees/model';
 
 type PointRow = { profile_id: string; kind: string; amount: number; ref: string; note: string };
 const day = (iso: string) => iso.slice(0, 10); // UTC day
@@ -74,22 +74,6 @@ export async function referralPoints(db: SupabaseClient): Promise<number> {
   for (const [k, n] of perDay) {
     const [who, d] = k.split('|');
     for (const t of REFERRAL.dayBonus) if (n >= t.n) rows.push({ profile_id: who, kind: 'referral', amount: t.pts, ref: `rb:${who}:${d}:${t.n}`, note: `${t.n} active invites in one day` });
-  }
-  return rows.length ? upsertPoints(db, rows) : 0;
-}
-
-/** +CALL_POINTS.pts for each of your first CALL_POINTS.perDay calls per UTC day (real token calls only). */
-export async function callPoints(db: SupabaseClient): Promise<number> {
-  const since = new Date(Date.now() - 3 * 864e5).toISOString();
-  const { data } = await db.from('posts').select('id, profile_id, token_sym, created_at')
-    .eq('kind', 'meme').is('deleted_at', null).gt('entry_mc', 0).gte('created_at', since)
-    .order('created_at', { ascending: true }).limit(5000);
-  const count = new Map<string, number>();
-  const rows: PointRow[] = [];
-  for (const c of (data || []) as { id: string; profile_id: string; token_sym: string | null; created_at: string }[]) {
-    const k = c.profile_id + '|' + day(c.created_at), n = (count.get(k) || 0) + 1;
-    count.set(k, n);
-    if (n <= CALL_POINTS.perDay) rows.push({ profile_id: c.profile_id, kind: 'call', amount: CALL_POINTS.pts, ref: 'c:' + c.id, note: `Called $${c.token_sym || '?'}` });
   }
   return rows.length ? upsertPoints(db, rows) : 0;
 }

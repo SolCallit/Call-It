@@ -1,3 +1,4 @@
+import { profileFeats } from '@/lib/earnings/titles';
 import { NextResponse } from 'next/server';
 import { verifyPrivyToken } from '@/lib/auth/privy-server';
 import { supabaseAdmin } from '@/lib/supabase/admin';
@@ -106,6 +107,14 @@ export async function GET(req: Request) {
     const tl = term.toLowerCase();
     const profiles = (data || []).sort((a, b) => Number(b.handle.startsWith(tl)) - Number(a.handle.startsWith(tl)));
     return NextResponse.json({ profiles }, { headers: { 'cache-control': 'public, s-maxage=10, stale-while-revalidate=30' } });
+  }
+  // feats=<handle>: streak and titles for the profile header (display only).
+  const fh = sp.get('feats');
+  if (fh !== null) {
+    if (!db || !isHandle(fh)) return NextResponse.json({ streak: 0, bestStreak: 0, titles: [] });
+    const { data: pr } = await db.from('profiles').select('id, created_at').eq('handle', fh).maybeSingle();
+    if (!pr) return NextResponse.json({ streak: 0, bestStreak: 0, titles: [] });
+    return NextResponse.json(await profileFeats(db, pr.id, pr.created_at), { headers: { 'cache-control': 'public, s-maxage=60, stale-while-revalidate=300' } });
   }
   const handle = sp.get('handle');
   if (!db) return NextResponse.json({ profile: null });

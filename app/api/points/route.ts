@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { dbOrNull, maybeMe, json } from '@/lib/db/me';
-import { POINTS, cashbackMinPoints, feedbackPoints, CASHBACK_TIERS, CASHBACK_CALL_CAP, CALL_POINTS, REFERRAL, CREATOR, creatorOn, seasonStart } from '@/lib/fees/model';
+import { POINTS, cashbackMinPoints, feedbackPoints, CASHBACK_TIERS, CASHBACK_CALL_CAP, REFERRAL, CREATOR, creatorOn, seasonStart } from '@/lib/fees/model';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -47,7 +47,7 @@ export async function GET(req: Request) {
   const end = new Date(Date.UTC(monthStart().getUTCFullYear(), monthStart().getUTCMonth() + 1, 1));
   return NextResponse.json({
     ready: true, period, board, me: mine,
-    rules: { ...POINTS, cashbackPoints: cashbackMinPoints(), feedback: feedbackPoints(), call: CALL_POINTS, referral: { activePts: REFERRAL.activePts, dayBonus: REFERRAL.dayBonus },
+    rules: { ...POINTS, cashbackPoints: cashbackMinPoints(), feedback: feedbackPoints(), referral: { activePts: REFERRAL.activePts, dayBonus: REFERRAL.dayBonus },
       tiers: CASHBACK_TIERS, callCap: CASHBACK_CALL_CAP, creator: creatorOn() ? CREATOR : null },
     board_kind: creator ? 'creator' : 'points', seasonStart: seasonStart().getTime() > 0 ? seasonStart().toISOString() : null,
     monthly: { on: process.env.MONTHLY_REWARDS_ON === '1', top: Number(process.env.MONTHLY_REWARDS_TOP) || 50, endsAt: end.toISOString() },

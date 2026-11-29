@@ -35,7 +35,7 @@ export const DOCS_MD = `# Callit Docs
 
 ## Points, cashback and monthly rewards
 
-- **Points** come only from verified on-chain activity: **10 points for every $10** traded on Callit, **+5** for each call you make (your first 3 calls a day), **+10** for each active invite, **+50** when your call holds 2X, **+100** when it hits your target, and milestone points as it keeps running: **+150** at 5X, **+300** at 10X, **+750** at 25X, **+1,500** at 50X, **+3,000** at 100X, **+10,000** at 500X, **+25,000** at 1,000X and **+100,000** at 10,000X (25X and up need the token to reach $250K market cap). No buys needed for call points. Likes, follows and alt accounts can't farm points.
+- **Points** come only from verified on-chain activity: **10 points for every $10** traded on Callit, **+10** for each active invite, **+50** when your call holds 2X, **+100** when it hits your target, and milestone points as it keeps running: **+150** at 5X, **+300** at 10X, **+750** at 25X, **+1,500** at 50X, **+3,000** at 100X, **+10,000** at 500X, **+25,000** at 1,000X and **+100,000** at 10,000X (25X and up need the token to reach $250K market cap). No buys needed for call points. Likes, follows and alt accounts can't farm points.
 - **Cashback:** buyers get part of Callit's fee back on every buy, and the more season points you have the more you get: **10%** from 1,000 points, **30%** from 10,000 and **50%** from 20,000 (buys through a call pay up to 25%). Cashback unlocks at **1,000 points** and is paid with your earnings. Points don't reset when you claim, only when a new season starts.
 - **Invite & earn:** share your link (callit.buzz/?ref=your-handle). You earn **10% of Callit's fee** on every buy your invites make, for good, plus **+10 points** each time an invite turns active (their first trade of $5 or more). Active invites in one day unlock bonuses: 10 → **+25**, 25 → **+75**, 50 → **+200**, 100 → **+500**. Sign-ups alone earn nothing.
 - **Creators:** regular posts earn **creator points** from real accounts only (3+ days old, with a call or a verified trade): +1 per like, +2 per reply, +3 per repost or quote. A post counts once 10 real accounts engage with it, up to 300 points per post. Creator points are their own board and their own reward pool, smaller than caller and cashback rewards, and they don't count anywhere else.
@@ -60,6 +60,7 @@ Swaps route through **Jupiter** (best price across Solana). Settings for slippag
 - **Rankings:** callers ranked by win rate, then average return. A call wins if it hits its target or is up 50%+.
 - **Points:** this month and all time, with monthly rewards.
 - **Latest calls:** every new call, live.
+- **Profile titles and streaks:** your profile shows your call streak (days in a row with a call) and titles you've earned from verified data: **OG** (first 100 on Callit), **Sniper** (a call that held 2X), **Runner** (5X), **Oracle** (five 10X calls), **Moonshot** (100X, token reached $250K MC), **On Fire** (7-day streak), **Iron Caller** (30-day streak), **Connector** (10 active invites), **Creator** (300 creator points).
 
 ### Messages
 - **DMs and private groups** are encrypted on the server. **Public groups** are guarded: drainer links, invite links, scam lines and anything shaped like a private key are blocked.
@@ -89,6 +90,12 @@ Add the Callit bot to a group and an admin sends **/callit**. Every contract add
 
 ### Coming soon
 SI Assistant (an AI that cross-checks, trades and pays only on your command), Perps, Predictions, $CALL staking, Promote.
+
+**Events coming to Callit:**
+- **Caller Duels:** two callers call on the same day; followers pick a side and the call that holds higher wins.
+- **Call of the Week:** the community votes on the best call of the week. The winner gets a badge and a boosted call.
+- **Streak rewards:** bonus points for long call streaks, on top of the streak shown on your profile.
+- **Seasons:** each season gets its own theme, and ends with a recap card of your season (calls, best X, points, rank) you can share to X.
 
 ## Fees and where they go
 

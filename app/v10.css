@@ -1139,3 +1139,10 @@ html:has(body.lock){overflow:hidden}
 .ptslink{display:flex;align-items:center;gap:10px;margin-top:12px;padding:8px 8px 8px 14px;border:1px solid var(--line);border-radius:999px}
 .ptslink span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
 .ptsref .ptsstat{margin-top:12px}
+
+/* Profile streak + titles */
+.ptitles{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 2px}
+.ptitle,.pstreak{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid var(--line);background:var(--bg2)}
+.ptitle svg{color:var(--hi)}
+.pstreak{border-color:#F59E0B;color:#B45309}
+[data-theme="dark"] .pstreak{color:#FBBF24}
