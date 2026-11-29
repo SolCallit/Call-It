@@ -39,6 +39,7 @@ const MAX_CU = 1_400_000;          // Solana's per-transaction max
 const MAX_CU_PRICE = 2_000_000n;   // micro-lamports per CU: at most ~0.0028 SOL priority fee per relay
 const MAX_PRIORITY_LAMPORTS = 3_000_000n; // v1 transactions state the priority fee in lamports: same ~0.003 SOL ceiling
 const MAX_LOADED_DATA = 64 * 1024 * 1024; // the SDK sets 64 MiB; anything bigger is refused
+const MIN_GAS_LAMPORTS = 2_000_000; // ~0.002 SOL: network fee + spent-note rent for one send, plus the wallet's own rent floor
 
 /** ComputeBudget instructions we'll pay for: limit, price and heap size only, with caps. */
 function budgetOk(raw?: ArrayLike<number>): boolean {
@@ -142,6 +143,20 @@ export async function relayWithdrawal(txB64: string): Promise<NextResponse> {
     return err('not_allowed', 400);
   }
 
+  // An empty gas wallet fails deep inside the program with an unreadable code. Check first and say so.
+  try {
+    const br = await fetch(rpcUrl(), {
+      method: 'POST', headers: { 'content-type': 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(10_000),
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'getBalance', params: [String(signer.address), { commitment: 'confirmed' }] }),
+    });
+    const bj = (await br.json().catch(() => null)) as { result?: { value?: number } } | null;
+    const lamports = Number(bj?.result?.value ?? NaN);
+    if (Number.isFinite(lamports) && lamports < MIN_GAS_LAMPORTS) {
+      console.warn('[privacy/hgas] gas wallet low', lamports);
+      return err('Private sending is paused for a moment while the network-fee wallet refills. Your private balance is safe — try again shortly.', 503);
+    }
+  } catch { /* balance check is best effort; the send below still reports its own error */ }
+
   try {
     const signed = await partiallySignTransaction([signer.keyPair], tx);
     const wire = getBase64EncodedWireTransaction(signed);
@@ -155,8 +170,14 @@ export async function relayWithdrawal(txB64: string): Promise<NextResponse> {
         params: [wire, { encoding: 'base64', preflightCommitment: 'confirmed', maxRetries: 3 }],
       }),
     });
-    const j = (await r.json().catch(() => null)) as { result?: string; error?: { message?: string } } | null;
-    if (!j?.result) return err(j?.error?.message || 'Solana rejected the transaction. Your private balance is unchanged.', 502);
+    const j = (await r.json().catch(() => null)) as { result?: string; error?: { message?: string; data?: { logs?: string[]; err?: unknown } } } | null;
+    if (!j?.result) {
+      // Keep the program's own error lines (addresses scrubbed: who sends where is never logged) so failures can be diagnosed.
+      const logs = (j?.error?.data?.logs || []).filter((l) => /error|fail|insufficient|invalid|exceed|panick|rent/i.test(l))
+        .map((l) => l.replace(/[1-9A-HJ-NP-Za-km-z]{32,44}/g, '…').slice(0, 200)).slice(-8);
+      console.warn('[privacy/hgas] rejected', (j?.error?.message || '').replace(/[1-9A-HJ-NP-Za-km-z]{32,44}/g, '…').slice(0, 200), JSON.stringify(j?.error?.data?.err ?? null).slice(0, 200), logs);
+      return err(j?.error?.message || 'Solana rejected the transaction. Your private balance is unchanged.', 502);
+    }
     return NextResponse.json({ tx: j.result }, { headers: { 'cache-control': 'no-store' } });
   } catch {
     return err('Solana RPC is unreachable right now.', 502);
