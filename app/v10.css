@@ -1159,3 +1159,11 @@ html:has(body.lock){overflow:hidden}
 .commcat{flex:none;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;border:1px solid currentColor}
 .commcat.crypto{color:var(--hi)}
 .commcat.general{color:var(--up)}
+
+/* Chart on phones: compact legend with a soft backing so it never sits on top of candles unreadably,
+   volume kept to a short, soft band at the bottom. */
+.clegend{background:color-mix(in srgb,var(--bg) 78%,transparent);border-radius:10px;padding:4px 8px;max-width:calc(100% - 90px)}
+@media (max-width:560px){
+  .clegend{font-size:11px;line-height:1.45;left:6px;top:6px}
+  .clegend b{margin:0 5px 0 2px}
+}

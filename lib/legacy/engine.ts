@@ -803,7 +803,7 @@ const spkSvg=key=>{const d=SPK[key];if(!d||!d.p||d.p.length<4)return '';const lo
 function spkSync(){if(SPKBUSY)return;const now=Date.now(),want=[...new Set([...document.querySelectorAll('[data-spk]')].map(e=>e.dataset.spk))].filter(k=>{const t=T[k];return t&&t.pool&&isMintStr(t.mint||k)&&(!SPK[k]||now-SPK[k].at>6e5)}).slice(0,6);
  if(!want.length)return;SPKBUSY=1;
  Promise.all(want.map(k=>{const t=T[k];SPK[k]={at:now,p:SPK[k]?SPK[k].p:null};
-  return fetch(`/api/market/chart?pool=${t.pool}&mint=${t.mint||k}&tf=1h`).then(r=>r.ok?r.json():null).then(j=>{const c=((j&&j.candles)||[]).slice(-48).map(x=>+x[4]).filter(v=>v>0);if(c.length>=4)SPK[k].p=c}).catch(()=>{})}))
+  return fetch(`/api/market/chart?pool=${t.pool}&mint=${t.mint||k}&tf=1h&n=48&lite=1`).then(r=>r.ok?r.json():null).then(j=>{const c=((j&&j.candles)||[]).slice(-48).map(x=>+x[4]).filter(v=>v>0);if(c.length>=4)SPK[k].p=c}).catch(()=>{})}))
  .finally(()=>{SPKBUSY=0;want.forEach(k=>{const h=spkSvg(k);if(h)document.querySelectorAll('[data-spk]').forEach(e=>{if(e.dataset.spk===k)e.innerHTML=h})})})}
 /* What a call brought in: volume other traders bought through it, and what the caller earned. Server sends it to the caller only. */
 const folLine=k=>{const f=k.fol;if(!f||!f.n||k.sponsored)return '';const up=f.pct>=0;return `<div class="brought fol">${ic('people',13)} <span><b class="num">${f.n}</b> follower${f.n>1?'s':''} bought this call · avg <b class="num ${up?'up':'dn'}">${up?'+':''}${f.pct}%</b></span></div>`};

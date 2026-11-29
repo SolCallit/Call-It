@@ -146,6 +146,20 @@ export async function syncPool(pool: string, mint: string): Promise<boolean> {
   try { await run; return true; } catch (e) { console.error('[swaps] sync failed', pool, (e as Error).message); return false; } finally { inflight.delete(pool); }
 }
 
+/** Is this pool already being indexed? (A pool_sync row exists.) Cached a minute. Never starts indexing. */
+const known = new Map<string, { v: boolean; at: number }>();
+export async function isIndexed(pool: string): Promise<boolean> {
+  const k = known.get(pool);
+  if (k && Date.now() - k.at < 60_000) return k.v;
+  const db = supabaseAdmin();
+  if (!db) return false;
+  const { data } = await db.from('pool_sync').select('pool').eq('pool', pool).maybeSingle();
+  const v = !!data;
+  if (known.size > 5000) known.clear();
+  known.set(pool, { v, at: Date.now() });
+  return v;
+}
+
 /** Recent swaps on a pool, oldest first. null = indexer unavailable (caller falls back to GeckoTerminal). */
 export async function poolSwaps(pool: string, mint: string, sinceMs: number, limit = 5000): Promise<Swap[] | null> {
   if (!(await syncPool(pool, mint))) return null;

@@ -39,7 +39,7 @@ export function mountChart(
   // Which side the price scale sits on, and the small display switches from the scale menu.
   let side: 'left' | 'right' = pref('callit.cside') === 'left' ? 'left' : 'right';
   const SP: { cd: boolean; pl: boolean } = (() => { try { return { cd: true, pl: true, ...JSON.parse(pref('callit.cscale') || '{}') }; } catch { return { cd: true, pl: true }; } })();
-  const scaleOpts = { borderVisible: false, scaleMargins: { top: 0.18, bottom: 0.22 } };
+  const scaleOpts = { borderVisible: false, scaleMargins: { top: 0.2, bottom: 0.16 } };
 
   chart = createChart(el, {
     autoSize: true,
@@ -63,7 +63,7 @@ export function mountChart(
   let lines: IPriceLine[] = [];
   let ov: ChartOverlay | null = null;
   const vol = chart.addSeries(HistogramSeries, { priceFormat: { type: 'volume' }, priceScaleId: 'vol', lastValueVisible: false, priceLineVisible: false });
-  chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
+  chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.88, bottom: 0 } });
 
   let first = true;
   let fails = 0;
@@ -82,7 +82,7 @@ export function mountChart(
     const list = [...all.values()].sort((a, b) => a[0] - b[0]);
     barsCache = list;
     candles.setData(list.map(([t, o, h, l, c]) => ({ time: t as UTCTimestamp, open: o * f, high: h * f, low: l * f, close: c * f })));
-    vol.setData(list.map(([t, o, , , c, v]) => ({ time: t as UTCTimestamp, value: v, color: c >= o ? up + '66' : down + '66' })));
+    vol.setData(list.map(([t, o, , , c, v]) => ({ time: t as UTCTimestamp, value: v, color: c >= o ? up + '40' : down + '40' })));
     paintExtras(list);
     if (typeof placeUi === 'function') placeUi();
   };

@@ -452,7 +452,24 @@ type GtTokPool = {
 };
 export type PoolRank = { address: string; createdAt: number; tx1: number; tx24: number; vol24: number; liq: number };
 
+/** The token's pools with recent activity. DexScreener first (far higher rate limit), GeckoTerminal as backup. */
 export async function tokenPools(mint: string): Promise<PoolRank[]> {
+  const ds = await dsPairs(mint, 30);
+  if (ds.length) {
+    return ds.flatMap((p) => {
+      if (!isMint(p.pairAddress)) return [];
+      const t1 = p.txns?.h1, t24 = p.txns?.h24;
+      return [{
+        address: p.pairAddress, createdAt: (Number(p.pairCreatedAt) || 0) / 1000,
+        tx1: (Number(t1?.buys) || 0) + (Number(t1?.sells) || 0), tx24: (Number(t24?.buys) || 0) + (Number(t24?.sells) || 0),
+        vol24: Number(p.volume?.h24) || 0, liq: Number(p.liquidity?.usd) || 0,
+      }];
+    });
+  }
+  return gtTokenPools(mint);
+}
+
+async function gtTokenPools(mint: string): Promise<PoolRank[]> {
   const d = await getJSON<{ data?: GtTokPool[] }>(`${GT}/networks/solana/tokens/${mint}/pools?page=1`, 30);
   return (d?.data || []).flatMap((p) => {
     const a = p.attributes || {};
