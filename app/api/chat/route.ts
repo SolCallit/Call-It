@@ -16,7 +16,9 @@ type InboxRow = {
   unread: number; peer_handle: string | null; peer_name: string | null; peer_avatar: string | null;
 };
 
-const pub = (c: ChatRow) => ({ id: c.id, kind: c.kind, title: c.title, about: c.about, avatar: c.avatar_url, mint: c.mint, members: c.member_count, lastAt: c.last_at, invite: c.kind === 'public' ? c.invite_code : null });
+// Communities: public groups are 'crypto' or 'general' (non-crypto). Older ones without a category count as crypto.
+const catOf = (c: ChatRow) => (c.category === 'general' ? 'general' : 'crypto');
+const pub = (c: ChatRow) => ({ id: c.id, kind: c.kind, title: c.title, about: c.about, avatar: c.avatar_url, mint: c.mint, members: c.member_count, lastAt: c.last_at, invite: c.kind === 'public' ? c.invite_code : null, category: catOf(c) });
 
 /**
  * GET /api/chat                 your inbox (DMs, private and public groups you're in)
@@ -75,7 +77,7 @@ export async function GET(req: Request) {
 /**
  * POST /api/chat
  *  { action:'dm', handle }                                  open (or create) a DM → { id }
- *  { action:'create', kind:'private'|'public', title, about?, mint?, members?:[handles] } → { id, invite }
+ *  { action:'create', kind:'private'|'public', title, about?, mint?, category?:'crypto'|'general', members?:[handles] } → { id, invite }
  *  { action:'join', id? , code? }                            public by id, any group by invite code → { id }
  *  { action:'leave', id }
  *  { action:'mute', id, on }
@@ -126,8 +128,11 @@ export async function POST(req: Request) {
     const since = new Date(Date.now() - 864e5).toISOString();
     const { count } = await db.from('chats').select('id', { count: 'exact', head: true }).eq('owner_id', me.id).neq('kind', 'dm').gte('created_at', since);
     if ((count || 0) >= 5) return json({ error: 'too_many_groups' }, 429);
-    const row = { kind, title, about: str(b.about, 160) || null, mint: isMint(b.mint) ? b.mint : null, owner_id: me.id, invite_code: newInvite() };
-    const ins = await db.from('chats').insert(row).select('id, invite_code').single();
+    const row: Record<string, unknown> = { kind, title, about: str(b.about, 160) || null, mint: isMint(b.mint) ? b.mint : null, owner_id: me.id, invite_code: newInvite() };
+    if (kind === 'public') row.category = b.category === 'general' ? 'general' : 'crypto';
+    let ins = await db.from('chats').insert(row).select('id, invite_code').single();
+    // Migration 0030 not run yet: still create the community, just without its category.
+    if (ins.error && /category/.test(ins.error.message)) { delete row.category; ins = await db.from('chats').insert(row).select('id, invite_code').single(); }
     if (ins.error) return json({ error: 'db_write', detail: ins.error.message }, 500);
     const id = ins.data.id as string;
     await addMember(db, id, me.id, 'owner');

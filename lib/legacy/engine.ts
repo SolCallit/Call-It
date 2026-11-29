@@ -2301,7 +2301,7 @@ setInterval(()=>{if(document.hidden||S.tab!=='watchlist'||currentRoute()!=='home
 function render(){if(isPhone())document.body.classList.add('collapsed');const [,r0='home',p]=location.hash.split('/');
  routeTabs(r0||'home',p);const r=canonRoute(r0||'home',p);let html;
  if(r==='token'&&p&&!T[p]&&LIVEMAP[p]){location.replace('#/token/'+LIVEMAP[p]);return}
- if(r==='community')html=vRoom(p);
+ if(r==='community'){location.replace(/^[0-9a-f-]{36}$/i.test(p||'')?'#/messages/c-'+p:'#/home');return}
  else if(r==='post')html=vPost(p);
  else if(r==='token'){const t=T[p];if(t&&tradable(t)&&p!==S.swap.from){S.swap.from=S.swap.from===p?S.swap.from:(S.swap.from===S.swap.to||!T[S.swap.from]?'SOL':S.swap.from);S.swap.to=p}html=vToken(p)}
  else html=({market:vMarket,trenches:vMarket,defi:vDefi,you:()=>{adminPing();return (S.admin?`<div class="pad" style="padding-bottom:0"><a class="btn sm primary" href="#/admin">${ic('leaderboard',15)} Admin panel</a></div>`:'')+vYou()},profile:()=>vProfile(p),callerboard:vLeaders,admin:vAdmin,promote:vPromote,about:vAbout,docs:vDocs,transparency:vTransparency,
@@ -2898,12 +2898,17 @@ const commAv=c=>c.sym?tokav(c.sym):'<span class="mark" style="width:44px;height:
 const commSym=c=>c.sym?(T[c.sym]&&T[c.sym].sym||c.sym):'';
 const commHeld=c=>!c.gate||(S.connected&&(S.bal[c.sym]||0)>0);
 const commJoin=(c,j)=>!commHeld(c)&&!j?`<button class="btn sm primary" data-act="qbuy" data-t="${c.sym}">Buy to join</button>`:`<button class="btn sm ${j?'ghost':'primary'}" data-act="join" data-f="${c.id}">${j?'Joined':'Join'}</button>`;
-function vCommunity(){return `<div>${COMMS.map(c=>{const last=(MSG[c.id]||[]).slice(-1)[0],j=S.joined.has(c.id);
- return `<div class="comm" data-go="#/community/${c.id}">${commAv(c)}<div class="grow"><div class="cn1"><b>${esc(c.name)}</b>${c.gate?`<span class="gate">${ic('lock',11)} Holders</span>`:''}</div>
- <div class="hint num">${fmtK(c.members)} members · <span class="odot"></span>${fmtK(c.online)} online</div>
- ${last?`<p class="lastm"><b>${esc(last[0])}:</b> ${esc(last[1])}</p>`:''}</div>
- ${commJoin(c,j)}</div>`}).join('')}</div>
- <p class="hint pad">Holders-only rooms check your wallet. Buy the token to join and chat, anyone can read. Links outside trusted sites are blocked.</p>`}
+/* Community = every public group on Callit (the same rooms as Messages → Public), real members only.
+   Crypto or Non-crypto, picked by whoever starts it. Private groups and DMs stay in Messages. */
+const commCat=g=>g.category==='general'?'general':'crypto';
+function vCommunity(){if(!CH.disc&&!CH.dbusy)loadDisc();if(chOn()&&!CH.inbox&&!CH.ibusy&&Date.now()-(CH.cinAt||0)>3e4){CH.cinAt=Date.now();loadInbox()}// at most one try every 30s, so a failing inbox can't loop
+ const f=S.commf||'all',all=CH.disc,L=(all||[]).filter(g=>f==='all'||commCat(g)===f);
+ const head=`<div class="commhead"><div class="grow"><b>Communities</b><p class="hint">Open rooms anyone can join: tokens and trading, or anything else you’re into.</p></div><button class="btn sm primary" data-cx="newgroup" data-f="public">${ic('plus',14)} Start one</button></div>
+ <div class="pad commchips">${vseg('commf',[['all','All'],['crypto','Crypto'],['general','Non-crypto']],f,'Community type')}</div>`;
+ const body=!all?'<div class="pad"><div class="chskel"></div><div class="chskel"></div><div class="chskel"></div></div>'
+  :L.length?`<div class="commlist">${L.map(chDiscCard).join('')}</div>`
+  :`<div class="empty"><b>${f==='general'?'No non-crypto communities yet':f==='crypto'?'No crypto communities yet':'No communities yet'}</b><p>Start the first one. Anyone can find it and join.</p><button class="btn primary" data-cx="newgroup" data-f="public">${ic('plus',16)} Start a community</button></div>`;
+ return `<div>${head}${body}</div><p class="hint pad">${ic('shield',13)} Every community is public and guarded: drainer links, invite links and scam lines are blocked. Member counts are real.</p>`}
 function vRoom(id){const c=COMMS.find(x=>x.id===id);if(!c)return vHome();const held=commHeld(c),t=c.sym&&T[c.sym],sy=commSym(c);
  const on=calls.filter(k=>c.sym&&k.t===c.sym);
  return `<div class="rhead">${commAv(c)}<div class="grow"><b>${esc(c.name)}</b><div class="hint num">${fmtK(c.members)} members · <span class="odot"></span>${fmtK(c.online)} online</div></div>
@@ -3473,10 +3478,10 @@ function loadInbox(){if(!chOn()||CH.ibusy)return Promise.resolve();CH.ibusy=1;
  return API('/api/chat').then(j=>{listenForCalls(j.ring);CH.inbox=j.chats||[];CH.enc=j.encrypted!==false;CH.ierr='';CH.inbox.forEach(c=>chSeen(c.peer));chScanMints(CH.inbox.map(c=>c.last||{}));
   CH.unread=CH.inbox.filter(c=>!c.muted).reduce((a,c)=>a+(c.unread||0),0);chBadge();
   const miss=CH.inbox.map(c=>c.mint).filter(m=>m&&!T[m]);if(miss.length)chNeed(miss)})
- .catch(e=>{CH.ierr=chErr(e)}).finally(()=>{CH.ibusy=0;chPaint()})}
+ .catch(e=>{CH.ierr=chErr(e)}).finally(()=>{CH.ibusy=0;chPaint();if(currentRoute()==='home'&&S.tab==='community')render()})}
 function loadDisc(){if(CH.dbusy)return;CH.dbusy=1;const q=CH.dq;
  fetch('/api/chat?discover=1'+(q?'&q='+encodeURIComponent(q):''),{cache:'no-store'}).then(r=>r.json()).then(j=>{if(q!==CH.dq)return;CH.disc=j.groups||[]})
- .catch(()=>{CH.disc=CH.disc||[]}).finally(()=>{CH.dbusy=0;const el=$('#chdisc');if(el)el.innerHTML=chDiscList();else chPaint()})}
+ .catch(()=>{CH.disc=CH.disc||[]}).finally(()=>{CH.dbusy=0;const el=$('#chdisc');if(el)el.innerHTML=chDiscList();if(currentRoute()==='home'&&S.tab==='community')render();else chPaint()})}
 function chThread(id){return CH.th[id]||(CH.th[id]={chat:null,people:[],msgs:[],more:false,busy:0,err:'',last:0})}
 function loadThread(id){const t=chThread(id);if(t.busy)return;t.busy=1;
  API('/api/chat/messages?chat='+encodeURIComponent(id)).then(j=>{t.reads=j.reads||null;t.call=j.call||null;t.chat=j.chat;t.people=j.people||[];t.people.forEach(chSeen);t.msgs=j.messages||[];t.more=!!j.more;t.err='';
@@ -3554,7 +3559,7 @@ function chRow(c){const l=c.last,who=l&&!l.system&&l.from?(l.from===S.me?'You':(
  return `<a class="chrow${c.unread?' new':''}" href="#/messages/c-${c.id}">${chSig(c,'md')}<div class="grow"><div class="chr1"><b>${esc(chName(c))}</b>${c.kind==='private'?`<span class="chk" title="Encrypted">${ic('lock',11)}</span>`:c.kind==='public'?`<span class="chk g" title="Guarded">${ic('shield',11)}</span>`:''}${c.muted?`<span class="chk m" title="Muted">${ic('bell',11)}</span>`:''}<span class="hint">${chAgo(c.lastAt)}</span></div>
  <p class="lastm">${who?`<b>${esc(who)}:</b> `:''}${esc(prev)}</p></div>${c.unread?`<span class="chun">${c.unread>99?'99+':c.unread}</span>`:''}</a>`}
 function chDiscCard(g){const j=CH.inbox&&CH.inbox.some(c=>c.id===g.id);
- return `<div class="chgcard" data-go="#/messages/c-${g.id}">${chSig(g,'md')}<div class="grow"><b>${esc(g.title||'Group')}</b>${g.about?`<p>${esc(g.about)}</p>`:''}<span class="hint num">${ic('users',13)} ${fmtK(g.members||0)} · active ${chAgo(g.lastAt)}</span></div>
+ return `<div class="chgcard" data-go="#/messages/c-${g.id}">${chSig(g,'md')}<div class="grow"><div class="commt"><b>${esc(g.title||'Group')}</b><span class="commcat ${commCat(g)}">${commCat(g)==='general'?'Non-crypto':'Crypto'}</span></div>${g.about?`<p>${esc(g.about)}</p>`:''}<span class="hint num">${ic('users',13)} ${fmtK(g.members||0)} · active ${chAgo(g.lastAt)}</span></div>
  <button class="btn sm ${j?'ghost':'primary'}" data-cx="${j?'open':'join'}" data-f="${g.id}">${j?'Open':'Join'}</button></div>`}
 function chDiscList(){if(!CH.disc)return '<div class="chskel"></div><div class="chskel"></div><div class="chskel"></div>';
  const mine=new Set((CH.inbox||[]).map(c=>c.id)),l=CH.disc.filter(g=>!mine.has(g.id));
@@ -3696,18 +3701,20 @@ function chNewMenu(){if(!chOn())return connectModal(chNewMenu);
  modal('Start a chat','',`<div class="chpick"><button class="chpk" data-cx="newdm">${ic('reply',22)}<span><b>Message someone</b><em>One-to-one, encrypted</em></span></button>
  <button class="chpk" data-cx="newgroup" data-f="private">${ic('lock',22)}<span><b>Private group</b><em>Invite-only, encrypted, no filters</em></span></button>
  <button class="chpk" data-cx="newgroup" data-f="public">${ic('shield',22)}<span><b>Public group</b><em>Anyone can find it. Guarded against scams</em></span></button></div>`)}
-function chNewGroup(kind){if(!chOn())return connectModal(()=>chNewGroup(kind));const D={kind:kind==='public'?'public':'private',sel:new Set()};
+function chNewGroup(kind){if(!chOn())return connectModal(()=>chNewGroup(kind));const D={kind:kind==='public'?'public':'private',cat:'crypto',sel:new Set()};
  const pk=chPeople(null,{multi:true,sel:D.sel,change:s=>{D.sel=s}});
  modal('New group','',`<div class="ctog sm" role="tablist" data-on="${D.kind}" id="ngk"><span class="ctog-thumb" aria-hidden="true"></span><button type="button" role="tab" data-k="private" class="${D.kind==='private'?'on':''}">${ic('lock',15)}<span>Private</span></button><button type="button" role="tab" data-k="public" class="${D.kind==='public'?'on':''}">${ic('shield',15)}<span>Public</span></button></div>
  <p class="hint chkhint" id="ngh"></p>
+ <div class="field" id="ngcw"><label>Community type</label><div class="tgl vseg" id="ngc" style="--i:0;--n:2" role="tablist" aria-label="Community type"><button type="button" role="tab" data-c="crypto" class="on" aria-selected="true"><span>Crypto</span></button><button type="button" role="tab" data-c="general" aria-selected="false"><span>Non-crypto</span></button></div></div>
  <div class="field"><label for="ngt">Name</label><input id="ngt" class="input" maxlength="48" placeholder="e.g. Sunday Runners"></div>
  <div class="field"><label for="nga">What’s it about? <span class="hint" style="float:right">Optional</span></label><input id="nga" class="input" maxlength="160" placeholder="The token, the narrative, the vibe"></div>
  <div id="ngp"><label class="hint" style="display:block;margin:2px 0 8px;font-weight:600">Add people <span style="float:right">Or share the invite link later</span></label>${pk.html}</div>
  <div class="err" id="nge"></div><button class="btn primary block" id="ngo" disabled>Create group</button>`,
  m=>{const k=$('#ngk',m),t=$('#ngt',m),go=$('#ngo',m),hint=()=>{k.dataset.on=D.kind;k.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.k===D.kind));
-   $('#ngh',m).innerHTML=D.kind==='private'?`${ic('lock',12)} Invite-only and encrypted. Nothing is filtered, it’s your room.`:`${ic('shield',12)} Anyone can find and join. Drainer links, invite links and scam lines are blocked.`};
+   $('#ngcw',m).style.display=D.kind==='public'?'':'none';$('#ngh',m).innerHTML=D.kind==='private'?`${ic('lock',12)} Invite-only and encrypted. Nothing is filtered, it’s your room.`:`${ic('shield',12)} Anyone can find and join. Drainer links, invite links and scam lines are blocked.`};
   hint();pk.mount(m);k.onclick=e=>{const b=e.target.closest('[data-k]');if(b){D.kind=b.dataset.k;hint()}};t.oninput=()=>{go.disabled=!t.value.trim()};
-  go.onclick=()=>{go.disabled=true;go.textContent='Creating…';API('/api/chat',{body:{action:'create',kind:D.kind,title:t.value.trim(),about:$('#nga',m).value.trim(),members:[...D.sel]}})
+  $('#ngc',m).onclick=e=>{const c=e.target.closest('[data-c]');if(!c)return;D.cat=c.dataset.c;const g=$('#ngc',m);g.style.setProperty('--i',D.cat==='general'?1:0);g.querySelectorAll('[data-c]').forEach(x=>{x.classList.toggle('on',x===c);x.setAttribute('aria-selected',x===c)})};
+  go.onclick=()=>{go.disabled=true;go.textContent='Creating…';API('/api/chat',{body:{action:'create',kind:D.kind,category:D.kind==='public'?D.cat:undefined,title:t.value.trim(),about:$('#nga',m).value.trim(),members:[...D.sel]}})
    .then(j=>{closeModal();CH.inbox=null;CH.tab=D.kind;CH.showInfo=j.id;location.hash='#/messages/c-'+j.id;toast('Group created')})
    .catch(e=>{$('#nge',m).textContent=chErr(e);go.disabled=false;go.textContent='Create group'})}})}
 /* ---------- chat wallpapers (kept on this device): per chat, or a default for every chat ---------- */
@@ -4319,7 +4326,7 @@ document.addEventListener('click',e=>{
   acgen:()=>{const n=+$('#acn').value||1,u=+$('#acu').value||1,note=$('#acnote').value.trim(),code=$('#acc').value.trim();b.disabled=true;API('/api/admin/access',{body:{count:n,uses:u,note,code}}).then(j=>{toast(`${(j.codes||[]).length} code${(j.codes||[]).length===1?'':'s'} made`);ACA.d=null;loadAca(1)}).catch(e=>toast(e.message)).finally(()=>{b.disabled=false})},
   accopy:()=>{const l=((ACA.d&&ACA.d.codes)||[]).filter(c=>c.uses<c.max_uses).map(c=>c.code).join('\n');if(!l)return toast('No unused codes');navigator.clipboard.writeText(l).then(()=>toast('Unused codes copied')).catch(()=>toast('Couldn’t copy'))},wmenu:()=>walletMenu(),wmgo:()=>{const u=b.dataset.f;closeModal();if(u.startsWith('#'))location.hash=u.slice(1)?u:'#/home';else window.open(u,'_blank','noopener')},lbsw:()=>lbSwipe(+b.dataset.f),bugreport:()=>{closeModal();bugModal(b.dataset.f)},adcheck:()=>{const w=($('#adw')||{}).value||'';AD.chk={w:w.trim(),res:null,err:'',busy:true};render();API('/api/airdrop/check?wallet='+encodeURIComponent(w.trim())).then(j=>{AD.chk.res=j;if(j.rules)AD.rules=j.rules}).catch(e=>{AD.chk.err=e.message||'Couldn’t check. Try again.'}).finally(()=>{AD.chk.busy=false;render()})},adcall:()=>{const m=AD.me&&AD.me.mint;if(!m)return toast('Opens at launch');location.hash='#/token/'+m;toast('Tap Call it to make your $CALL call')},adshare:()=>{window.open('https://x.com/intent/post?text='+encodeURIComponent(b.dataset.f)+'&url='+encodeURIComponent(location.origin+'/#/airdrop'),'_blank','noopener');setTimeout(()=>{const i=$('#adurl');i&&i.focus()},400)},adconnectx:()=>{location.hash='#/settings';toast('Link your X account in Settings')},adsave:()=>{const u=($('#adurl')||{}).value||'';if(!u.trim())return toast('Paste the link to your post');b.disabled=true;AD.busy=true;API('/api/airdrop/me',{body:{action:'share',url:u.trim()}}).then(j=>{AD.me=j;toast('Share saved')}).catch(e=>toast(e.message||'Couldn’t save')).finally(()=>{AD.busy=false;render()})},adunlock:()=>{b.disabled=true;AD.busy=true;API('/api/airdrop/me',{body:{action:'unlock'}}).then(j=>{AD.me=j;toast('Claim unlocked')}).catch(e=>toast(e.message||'Couldn’t unlock')).finally(()=>{AD.busy=false;render()})},adclaim:()=>{b.disabled=true;API('/api/airdrop/me',{body:{action:'claim'}}).then(j=>{AD.me=j;toast('Claimed')}).catch(e=>toast(e.message||'Couldn’t claim')).finally(()=>render())},feedback:()=>{closeModal();feedbackModal()},fbvalid:()=>{b.disabled=true;API('/api/bugs',{method:'PATCH',body:{id:+b.dataset.f}}).then(j=>{const r=(BUGS.d||[]).find(x=>String(x.id)===b.dataset.f);if(r)r.awarded=j.awarded;toast(j.already?'Already credited':`Credited +${j.awarded} points`);render()}).catch(e=>{b.disabled=false;toast(e.message||'Couldn’t credit')})},fbhide:()=>{try{localStorage.setItem(FBK,'1')}catch(_){}const x=b.closest('.fbstrip');x&&x.remove()},wbopen:()=>walletSheet(b.dataset.f),
   lbv:()=>{S.lbv=b.dataset.f;render();scrollTo({top:0})},
-  ptp:()=>{S.ptp=b.dataset.f;render()},refcopy:()=>{const r=REFD.d;if(!r)return;navigator.clipboard.writeText('https://callit.buzz/?ref='+r.code).then(()=>toast('Invite link copied')).catch(()=>toast('Couldn’t copy'))},
+  ptp:()=>{S.ptp=b.dataset.f;render()},commf:()=>{S.commf=b.dataset.f;render()},refcopy:()=>{const r=REFD.d;if(!r)return;navigator.clipboard.writeText('https://callit.buzz/?ref='+r.code).then(()=>toast('Invite link copied')).catch(()=>toast('Couldn’t copy'))},
   dgo:()=>{e.preventDefault();const el=document.getElementById(b.dataset.f);if(el)el.scrollIntoView({behavior:'smooth',block:'start'})},
   hf:()=>{S.hf=b.dataset.f;const k=location.hash.split('/')[2];document.querySelectorAll('.hchip').forEach(x=>x.classList.toggle('on',x.dataset.f===S.hf));const r=$('#hrows');if(r&&T[k])r.innerHTML=holderRows(T[k])},
   tnav:()=>tnavGo(+b.dataset.f||1),tlist:()=>tnavOpen(),

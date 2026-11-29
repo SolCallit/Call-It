@@ -64,6 +64,7 @@ Swaps route through **Jupiter** (best price across Solana). Settings for slippag
 
 ### Messages
 - **DMs and private groups** are encrypted on the server. **Public groups** are guarded: drainer links, invite links, scam lines and anything shaped like a private key are blocked.
+- **Communities:** every public group is a community, listed on **Home → Community** and in **Messages → Public**. Anyone can start one and pick **Crypto** (tokens, trading, narratives) or **Non-crypto** (sports, music, tech, anything). Member counts are real.
 - **Voice and video calls**, device to device and end-to-end encrypted (groups up to 6).
 - **Message ticks:** one grey = sent, two grey = delivered, two blue = seen.
 - **Share tray:** photo, camera, **GIF**, **Token** (drops a live Buy / Call it card), file, voice note.

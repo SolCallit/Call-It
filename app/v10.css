@@ -1146,3 +1146,16 @@ html:has(body.lock){overflow:hidden}
 .ptitle svg{color:var(--hi)}
 .pstreak{border-color:#F59E0B;color:#B45309}
 [data-theme="dark"] .pstreak{color:#FBBF24}
+
+/* Community tab: real public groups, Crypto / Non-crypto */
+.commhead{display:flex;align-items:center;gap:12px;padding:14px 16px 4px}
+.commhead b{display:block;font:800 17px/1.2 var(--display)}
+.commhead p{margin:3px 0 0}
+.commchips{padding-top:8px;padding-bottom:4px}
+.commlist{display:flex;flex-direction:column;gap:8px;padding:4px 16px 8px}
+.commhead .btn{flex:none;white-space:nowrap}
+.commt{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0}
+.commt b{min-width:0;overflow-wrap:anywhere}
+.commcat{flex:none;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;border:1px solid currentColor}
+.commcat.crypto{color:var(--hi)}
+.commcat.general{color:var(--up)}
