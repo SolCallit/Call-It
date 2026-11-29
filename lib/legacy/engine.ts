@@ -2296,6 +2296,15 @@ setInterval(()=>{if(document.hidden)return;const [,r,p]=location.hash.split('/')
 setInterval(()=>{if(document.hidden||S.tab!=='watchlist'||currentRoute()!=='home')return;const ks=[...S.watch].filter(isMintStr);if(!ks.length)return;
  fetchTokens(ks.slice(0,50)).then(l=>l.forEach(x=>{const t=regLive(x);if(!t)return;const a=document.querySelector(`[data-wpx="${t.key}"]`),b=document.querySelector(`[data-wmc="${t.key}"]`);
   const dir=t._wp?Math.sign(t.price-t._wp):0;t._wp=t.price;if(a)flashSet(a,fmtSmall(t.price),dir);if(b)flashSet(b,fmtSmall(mcap(t)),dir)})).catch(()=>{})},6000);
+/* Page motion. render() also runs for live updates, so motion only plays when the page itself changes:
+   bottom-tab to bottom-tab slides the way you moved, opening something deeper rises in, switching a tab
+   inside the same page fades. Reduced-motion users get none (global CSS rule). */
+const VORDER=['home','market','defi','callerboard','you'];let LASTVK=null,LASTR='',VKT=0;
+function viewMotion(r,p,html){const vk=r+'/'+(p||'')+'/'+(r==='home'?S.tab+'/'+S.cat:'')+(r==='callerboard'?S.lbv:'')+(r==='market'?S.mt||'':'');
+ if(vk===LASTVK)return;const first=LASTVK==null,a=VORDER.indexOf(LASTR),b=VORDER.indexOf(r);LASTVK=vk;const was=LASTR;LASTR=r;
+ if(first||html.includes('class="lfx'))return;
+ const cls=r===was?'v-fade':(a>=0&&b>=0?(b>a?'v-left':'v-right'):'v-in'),v=$('#view');if(!v)return;
+ v.classList.remove('v-fade','v-left','v-right','v-in');void v.offsetWidth;v.classList.add(cls);clearTimeout(VKT);VKT=setTimeout(()=>v.classList.remove(cls),340)}
 function render(){if(isPhone())document.body.classList.add('collapsed');const [,r0='home',p]=location.hash.split('/');
  routeTabs(r0||'home',p);const r=canonRoute(r0||'home',p);let html;
  if(r==='token'&&p&&!T[p]&&LIVEMAP[p]){location.replace('#/token/'+LIVEMAP[p]);return}
@@ -2306,7 +2315,7 @@ function render(){if(isPhone())document.body.classList.add('collapsed');const [,
   messages:()=>vMessages(p),lists:()=>vLists(p),
   bot:vBot,airdrop:vAirdrop,feedback:vFeedback,settings:vSettings,news:vNews,premium:vPremium,notifications:vNotifs,assistant:vAssistant,bookmarks:vBookmarks,tag:()=>vTag(p),legal:()=>vLegal(p),alerts:vAlerts,quotes:()=>vQuotes(p)}[r]||vHome)();
  parkChart();
- $('#view').innerHTML=html;document.body.classList.toggle('mwide',r!=='home');document.body.dataset.route=r;drawRail();chrome(r);renderSwaps();skin($('#view'));syncLanding();mountLiveChart();setTimeout(spkSync,60);if(window.__callitIslands)window.__callitIslands($('#view'));
+ $('#view').innerHTML=html;viewMotion(r,p,html);document.body.classList.toggle('mwide',r!=='home');document.body.dataset.route=r;drawRail();chrome(r);renderSwaps();skin($('#view'));syncLanding();mountLiveChart();setTimeout(spkSync,60);if(window.__callitIslands)window.__callitIslands($('#view'));
  if(r==='post'){wireAttach($('#rbox'),RDRAFT,()=>drawRMedia());if(S.focusReply){S.focusReply=false;setTimeout(()=>{const i=$('#rin');i&&i.focus()},60)}}}
 
 /* ---------- modals ---------- */

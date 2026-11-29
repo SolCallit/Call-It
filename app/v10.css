@@ -1201,3 +1201,20 @@ html:has(body.lock){overflow:hidden}
   .m-compose .mhead{top:-18px;margin:-18px -18px 12px;padding:16px 18px 10px}
   .scrim:has(.m-compose) .modal.m-compose{min-height:min(72dvh,640px)}
 }
+
+/* ---------- Page motion (only on real navigation; see viewMotion in the engine) ---------- */
+#view.v-left{animation:vLeft .28s cubic-bezier(.2,.8,.2,1)}
+#view.v-right{animation:vRight .28s cubic-bezier(.2,.8,.2,1)}
+#view.v-in{animation:vIn .26s cubic-bezier(.2,.8,.2,1)}
+#view.v-fade{animation:vFade .2s ease-out}
+@keyframes vLeft{from{opacity:.35;transform:translateX(28px)}to{opacity:1;transform:none}}
+@keyframes vRight{from{opacity:.35;transform:translateX(-28px)}to{opacity:1;transform:none}}
+@keyframes vIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes vFade{from{opacity:.4}to{opacity:1}}
+/* Press feedback everywhere a finger lands, not just on pill buttons. */
+.post,.chgcard,.ptrow,.trow,.chrow,.comm{transition:transform .12s ease,background-color .15s ease}
+:is(.post,.chgcard,.ptrow,.trow,.chrow):active:not(:has(button:active,a:active)){transform:scale(.985)}
+/* Skeletons shimmer instead of sitting flat. */
+.chskel,.pskel i,.pskel b{background:linear-gradient(90deg,var(--bg2) 0%,color-mix(in srgb,var(--line) 70%,var(--bg2)) 50%,var(--bg2) 100%)!important;background-size:200% 100%!important;animation:skShimmer 1.2s linear infinite}
+@keyframes skShimmer{from{background-position:200% 0}to{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){#view.v-left,#view.v-right,#view.v-in,#view.v-fade{animation:none}}
