@@ -37,6 +37,8 @@ const COMPUTE_BUDGET = 'ComputeBudget111111111111111111111111111111';
 const TRANSACT_TAG = 16; // InstructionTag.transact in @heliuslabs/spr
 const MAX_CU = 1_400_000;          // Solana's per-transaction max
 const MAX_CU_PRICE = 2_000_000n;   // micro-lamports per CU: at most ~0.0028 SOL priority fee per relay
+const MAX_PRIORITY_LAMPORTS = 3_000_000n; // v1 transactions state the priority fee in lamports: same ~0.003 SOL ceiling
+const MAX_LOADED_DATA = 64 * 1024 * 1024; // the SDK sets 64 MiB; anything bigger is refused
 
 /** ComputeBudget instructions we'll pay for: limit, price and heap size only, with caps. */
 function budgetOk(raw?: ArrayLike<number>): boolean {
@@ -98,9 +100,34 @@ export async function relayWithdrawal(txB64: string): Promise<NextResponse> {
 
   const accounts = message.staticAccounts.map(String);
   if (accounts[0] !== String(signer.address)) return err('wrong_fee_payer', 400);
-  // Newer message formats without a plain instruction list can't be checked, so they aren't signed.
-  const instructions = 'instructions' in message ? message.instructions : null;
-  if (!instructions || instructions.length === 0) return err('invalid_tx', 400);
+  // The Helius SDK builds version 1 transactions: instructions come as headers + payloads and the
+  // compute limit / priority fee sit in the message config instead of ComputeBudget instructions.
+  // Legacy and v0 messages carry a plain instruction list. Normalise both to {program index, data}.
+  type Ix = { programAddressIndex: number; data?: ArrayLike<number> };
+  const m = message as unknown as {
+    version?: number | string;
+    instructions?: Ix[];
+    instructionHeaders?: { programAccountIndex: number }[];
+    instructionPayloads?: { instructionData?: ArrayLike<number> }[];
+    configValues?: { kind: string; value: number | bigint }[];
+  };
+  let instructions: Ix[] | null = null;
+  if (Array.isArray(m.instructions)) {
+    instructions = m.instructions;
+  } else if (Array.isArray(m.instructionHeaders) && Array.isArray(m.instructionPayloads) && m.instructionHeaders.length === m.instructionPayloads.length) {
+    instructions = m.instructionHeaders.map((h, i) => ({ programAddressIndex: h.programAccountIndex, data: m.instructionPayloads![i]?.instructionData }));
+    // v1 config: the only u64 is the priority fee (lamports); u32s are the compute-unit and loaded-data limits.
+    for (const c of m.configValues || []) {
+      const v = BigInt(c.value);
+      if (c.kind === 'u64' && v > MAX_PRIORITY_LAMPORTS) return err('fee_too_high', 400);
+      if (c.kind === 'u32' && v > BigInt(MAX_LOADED_DATA)) return err('fee_too_high', 400);
+      if (c.kind !== 'u64' && c.kind !== 'u32') return err('invalid_tx', 400);
+    }
+  }
+  if (!instructions || instructions.length === 0) {
+    console.warn('[privacy/hgas] unreadable message', m.version, Object.keys(message as object).join(','));
+    return err('invalid_tx', 400);
+  }
 
   const pool = await shieldedPoolProgramId();
   for (const ix of instructions) {
