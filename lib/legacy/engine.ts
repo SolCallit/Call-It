@@ -2322,7 +2322,15 @@ function render(){if(isPhone())document.body.classList.add('collapsed');const [,
  // Keep whatever you're typing in view inside a sheet.
  document.addEventListener('focusin',e=>{const el=e.target;if(!el||!el.matches||!el.matches('textarea,input:not([type=range]):not([type=checkbox])')||!el.closest('.modal,.sh'))return;
   setTimeout(()=>{try{el.scrollIntoView({block:'center',behavior:'smooth'})}catch(_){}},280)})})();
-function modal(title,sub,body,onMount){$('#modal').innerHTML=`<div class="scrim" data-act="close"><div class="modal" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="mhead"><div><h2>${title}</h2>${sub?`<p class="sub">${sub}</p>`:''}</div><button class="ib" data-act="close" aria-label="Close">${ic('x',18)}</button></div>${body}</div></div>`;
+/* Popups by purpose, so each kind looks like what it does: a decision, money moving, sharing, creating.
+   [kind, icon, tone] per title; anything not listed is a standard sheet. */
+const MKIND={'Log out of Callit?':['confirm','logout','danger'],'Clear all bookmarks?':['confirm','bookmark','danger'],'Delete post?':['confirm','trash','danger'],
+ 'High price impact':['confirm','market','warn'],'Confirm upgrade':['confirm','verified','accent'],
+ 'Withdraw':['wallet','send'],'Withdraw privately':['wallet','lock'],'Deposit':['wallet','wallet'],'Custom buy amount':['wallet','swap'],'Export your private key':['wallet','lock'],'Swap settings':['wallet','cog'],
+ 'Share':['share'],'Install Callit':['share'],
+ 'Make a call':['compose'],'New message':['compose'],'Start a chat':['compose'],'New group':['compose'],'Edit group':['compose'],'Edit profile':['compose'],'Give feedback':['compose']};
+function modal(title,sub,body,onMount){const [k,icn,tone]=MKIND[title]||['std'],badge=icn?`<span class="mkic ${tone||''}" aria-hidden="true">${ic(icn,k==='confirm'?24:18)}</span>`:'';
+ $('#modal').innerHTML=`<div class="scrim" data-act="close"><div class="modal m-${k}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="mhead">${k==='wallet'?badge:''}<div class="mht">${k==='confirm'?badge:''}<h2>${title}</h2>${sub?`<p class="sub">${sub}</p>`:''}</div><button class="ib" data-act="close" aria-label="Close">${ic('x',18)}</button></div>${body}</div></div>`;
  onMount&&onMount($('#modal .modal'));skin($('#modal'));const f=$('#modal input,#modal textarea');f&&f.focus()}
 function skin(root){(root||document).querySelectorAll('select.input:not([data-skinned])').forEach(sel=>{sel.dataset.skinned=1;sel.hidden=true;
  const b=document.createElement('button');b.type='button';b.className='input cselect';b.setAttribute('aria-haspopup','listbox');
