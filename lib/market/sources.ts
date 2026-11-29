@@ -48,19 +48,52 @@ const GT = 'https://api.geckoterminal.com/api/v2';
 
 export const isMint = (s: string) => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s);
 
+/* GeckoTerminal's free API allows about 30 calls a minute, and every call card's mini chart costs 2-3 of them.
+   Three guards keep charts up when it pushes back (per server instance, in memory):
+   - after a 429, no GeckoTerminal calls for GT_PAUSE_MS: piling on only extends the block
+   - a 404 (token or pool GeckoTerminal doesn't track, e.g. a fresh pump.fun curve) isn't asked again for GT_MISS_MS
+   - the last good answer per URL is kept for STALE_MS and served whenever GeckoTerminal fails or is paused */
+const GT_PAUSE_MS = 30_000, GT_MISS_MS = 20 * 60_000, STALE_MS = 15 * 60_000, STALE_MAX = 400;
+let gtPausedUntil = 0;
+const gtMiss = new Map<string, number>();
+const lastGood = new Map<string, { at: number; body: unknown }>();
+const isGT = (url: string) => url.startsWith(GT);
+function stale<T>(url: string): T | null {
+  const s = lastGood.get(url);
+  return s && Date.now() - s.at < STALE_MS ? (s.body as T) : null;
+}
+function remember(url: string, body: unknown) {
+  if (lastGood.size >= STALE_MAX) lastGood.delete(lastGood.keys().next().value as string); // oldest first
+  lastGood.set(url, { at: Date.now(), body });
+}
+
 async function getJSON<T>(url: string, revalidate: number, headers: Record<string, string> = {}): Promise<T | null> {
+  const gt = isGT(url), path = url.split('?')[0];
+  if (gt) {
+    const miss = gtMiss.get(path);
+    if (miss && Date.now() - miss < GT_MISS_MS) return null;
+    if (Date.now() < gtPausedUntil) return stale<T>(url);
+  }
   try {
     const r = await fetch(url, { headers: { accept: 'application/json', ...headers }, next: { revalidate } });
     if (!r.ok) {
-      console.error('[market] upstream', r.status, url.split('?')[0]);
-      return null;
+      if (gt && r.status === 429) gtPausedUntil = Date.now() + GT_PAUSE_MS;
+      if (gt && r.status === 404) { if (gtMiss.size > 5000) gtMiss.clear(); gtMiss.set(path, Date.now()); }
+      // A 404 is an answer, not an outage: only log the ones that matter.
+      if (r.status !== 404) console.error('[market] upstream', r.status, path);
+      return gt ? stale<T>(url) : null;
     }
-    return (await r.json()) as T;
+    const body = (await r.json()) as T;
+    if (gt) remember(url, body);
+    return body;
   } catch (e) {
-    console.error('[market] fetch failed', url.split('?')[0], e);
-    return null;
+    console.error('[market] fetch failed', path, e);
+    return gt ? stale<T>(url) : null;
   }
 }
+
+/** For tests only: clears the GeckoTerminal guards. */
+export function _resetGtGuards() { gtPausedUntil = 0; gtMiss.clear(); lastGood.clear(); }
 
 const jupHeaders = (): Record<string, string> => (process.env.JUPITER_API_KEY ? { 'x-api-key': process.env.JUPITER_API_KEY } : {});
 /** Token names/symbols are attacker-controlled on-chain text and the UI builds HTML from them: strip
