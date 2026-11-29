@@ -166,9 +166,12 @@ async function handle(req: NextRequest, ctx: { params: Promise<{ svc: string; pa
   if (svc === 'idx') return idx(req, parts.join('/'));
   if (svc === 'prv') return prv(req, parts.join('/'));
   if (svc === 'hfee') {
-    // Helius rail protocol fee, charged in SOL to the treasury inside the add-funds transaction.
-    // Off unless HELIUS_PRIVATE_FEE_USD is set above zero AND a treasury wallet and a live SOL price exist.
-    const t = (process.env.TREASURY_WALLET || '').trim();
+    // Helius rail privacy fee, charged in SOL inside the add-funds transaction (one approval; no deposit, no fee).
+    // It goes to the gas wallet, which pays the network fee + spent-note rent on private sends, so the rail
+    // funds itself instead of Callit sponsoring it. Falls back to the treasury only if no gas wallet is set.
+    // Off unless HELIUS_PRIVATE_FEE_USD is set above zero and a live SOL price exists.
+    // (Field stays named `treasury` so clients already loaded keep working.)
+    const t = ((await gasAddress()) || process.env.TREASURY_WALLET || '').trim();
     const usd = Number(process.env.HELIUS_PRIVATE_FEE_USD ?? 0);
     const ok = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(t) && Number.isFinite(usd) && usd > 0 && usd <= 5;
     const price = ok ? await solPrice().catch(() => null) : null;
