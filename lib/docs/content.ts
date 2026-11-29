@@ -35,8 +35,10 @@ export const DOCS_MD = `# Callit Docs
 
 ## Points, cashback and monthly rewards
 
-- **Points** come only from verified on-chain activity: **10 points for every $10** traded on Callit, **+50** when your call holds 2X, **+100** when it hits your target, and milestone points as it keeps running: **+150** at 5X, **+300** at 10X, **+750** at 25X, **+1,500** at 50X, **+3,000** at 100X, **+10,000** at 500X, **+25,000** at 1,000X and **+100,000** at 10,000X (25X and up need the token to reach $250K market cap). No buys needed for call points. Likes, follows and alt accounts can't farm points.
-- **Cashback:** buyers get **10% of Callit's fee** back on every buy. It unlocks at **1,000 points** (about $1,000 traded, if you only trade) and is paid with your earnings.
+- **Points** come only from verified on-chain activity: **10 points for every $10** traded on Callit, **+5** for each call you make (your first 3 calls a day), **+10** for each active invite, **+50** when your call holds 2X, **+100** when it hits your target, and milestone points as it keeps running: **+150** at 5X, **+300** at 10X, **+750** at 25X, **+1,500** at 50X, **+3,000** at 100X, **+10,000** at 500X, **+25,000** at 1,000X and **+100,000** at 10,000X (25X and up need the token to reach $250K market cap). No buys needed for call points. Likes, follows and alt accounts can't farm points.
+- **Cashback:** buyers get part of Callit's fee back on every buy, and the more season points you have the more you get: **10%** from 1,000 points, **30%** from 10,000 and **50%** from 20,000 (buys through a call pay up to 25%). Cashback unlocks at **1,000 points** and is paid with your earnings. Points don't reset when you claim, only when a new season starts.
+- **Invite & earn:** share your link (callit.buzz/?ref=your-handle). You earn **10% of Callit's fee** on every buy your invites make, for good, plus **+10 points** each time an invite turns active (their first trade of $5 or more). Active invites in one day unlock bonuses: 10 → **+25**, 25 → **+75**, 50 → **+200**, 100 → **+500**. Sign-ups alone earn nothing.
+- **Creators:** regular posts earn **creator points** from real accounts only (3+ days old, with a call or a verified trade): +1 per like, +2 per reply, +3 per repost or quote. A post counts once 10 real accounts engage with it, up to 300 points per post. Creator points are their own board and their own reward pool, smaller than caller and cashback rewards, and they don't count anywhere else.
 - **Monthly rewards:** the top of the monthly **Points** board gets paid. The monthly board resets on the 1st, so anyone who puts in the work can get in. Lifetime points keep counting for ranks and cashback.
 - Points also count toward $CALL rewards when it launches.
 
@@ -96,7 +98,7 @@ The trading fee is **1%** on swaps made through Callit, taken in the same transa
 |---|---|---|---|
 | Callers | 20% | – | – |
 | Referrals | 10% | 10% | – |
-| Trader cashback | 10% | 10% | – |
+| Trader cashback | 10% to 50% by season points (25% max via a call) | 10% to 50% | – |
 | Buyback & burn | 15% | 20% | 30% |
 | Treasury & growth | 45% | 60% | 70% |
 

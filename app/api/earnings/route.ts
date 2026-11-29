@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireMe, json } from '@/lib/db/me';
 import { claim, isPaused, payoutIssue, resolvePending } from '@/lib/payouts/payout';
-import { PAYOUT, CALLER_NOBUY, CALLER_BASE, CALLER_CAP, CALLER_MIN_X, CASHBACK_PCT, cashbackMinPoints, HOLD, JUP_CUT, holdOn } from '@/lib/fees/model';
+import { PAYOUT, CALLER_NOBUY, CALLER_BASE, CALLER_CAP, CALLER_MIN_X, CASHBACK_PCT, cashbackMinPoints, HOLD, JUP_CUT, holdOn, CASHBACK_TIERS, CASHBACK_CALL_CAP, REFERRAL_PCT } from '@/lib/fees/model';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -33,10 +33,12 @@ export async function GET(req: Request) {
   const hitTarget = (r: E) => !r.posts || !!r.posts.target_at || !(Number(r.posts.target_mc) > 0) || !(Number(r.posts.entry_mc) > 0);
   const rows = all.filter((r) => (r.kind || 'caller') === 'caller' || r.kind === 'hold');
   const cb = all.filter((r) => r.kind === 'cashback');
+  const rf = all.filter((r) => r.kind === 'referral');
   const sum = (l: E[]) => l.reduce((a, r) => a + Number(r.usd), 0);
   const unclaimed = rows.filter((r) => !r.claim_id);
   const cbUnclaimed = sum(cb.filter((r) => !r.claim_id));
-  const available = sum(unclaimed.filter(hitTarget)) + (cbOpen ? cbUnclaimed : 0);
+  const rfUnclaimed = sum(rf.filter((r) => !r.claim_id));
+  const available = sum(unclaimed.filter(hitTarget)) + (cbOpen ? cbUnclaimed : 0) + rfUnclaimed;
   const waiting = sum(unclaimed.filter((r) => !hitTarget(r)));
   const processing = sum(all.filter((r) => r.claim_id && pendingIds.has(r.claim_id)));
   const paid = claims.filter((x) => x.status === 'sent').reduce((s, x) => s + Number(x.usd), 0);
@@ -68,7 +70,8 @@ export async function GET(req: Request) {
   const issue = await payoutIssue(await isPaused(db));
   return json({
     ready: true, available, waiting, processing, paid, total: available + waiting + processing + paid + (cbOpen ? 0 : cbUnclaimed),
-    cashback: { usd: cbUnclaimed, open: cbOpen, points, need: needPts, pct: CASHBACK_PCT, earned: sum(cb) },
+    cashback: { usd: cbUnclaimed, open: cbOpen, points, need: needPts, pct: CASHBACK_PCT, earned: sum(cb), tiers: CASHBACK_TIERS, callCap: CASHBACK_CALL_CAP },
+    referral: { usd: rfUnclaimed, earned: sum(rf), pct: REFERRAL_PCT },
     calls: Object.values(by).sort((x, y) => y.usd - x.usd).slice(0, 20),
     claims: claims.map((x) => ({ ...x, sol: x.lamports ? Number(x.lamports) / 1e9 : null })),
     claimOpen: !issue, autoPay: process.env.AUTO_PAYOUTS === '1', minUsd: PAYOUT.minUsd(), maxUsd: Number.isFinite(PAYOUT.maxPerClaimUsd()) ? PAYOUT.maxPerClaimUsd() : null,

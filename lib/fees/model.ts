@@ -17,8 +17,8 @@ export type Mode = 'call' | 'buy' | 'sell';
 
 export const BUCKETS: { key: Bucket; label: string; call: number; buy: number; sell: number; note: string }[] = [
   { key: 'caller',   label: 'Callers',           call: 20, buy: 0,  sell: 0,  note: 'Buys from a call, once it holds 2X. Bought in: 20% up to 30%, plus up to +20% hold bonus after target (max 50%). No buy: 5%' },
-  { key: 'referrer', label: 'Referrals',         call: 10, buy: 10, sell: 0,  note: 'Whoever invited the buyer' },
-  { key: 'cashback', label: 'Trader cashback',   call: 10, buy: 10, sell: 0,  note: 'Back to the buyer, claimable once they have enough points' },
+  { key: 'referrer', label: 'Referrals',         call: 10, buy: 10, sell: 0,  note: 'Whoever invited the buyer, on every verified buy they make' },
+  { key: 'cashback', label: 'Trader cashback',   call: 10, buy: 10, sell: 0,  note: 'Back to the buyer: 10% from 1,000 season points, 30% from 10,000, 50% from 20,000 (25% max on buys through a call). Extra above 10% comes out of Treasury' },
   { key: 'buyback',  label: 'Buyback & burn',    call: 15, buy: 20, sell: 30, note: '$CALL bought and burned after launch' },
   { key: 'treasury', label: 'Treasury & growth', call: 45, buy: 60, sell: 70, note: 'Team, infra, product expansion. Hold bonuses come out of this slice on call buys' },
 ];
@@ -79,6 +79,66 @@ export function callerShare(xReached: number, boughtIn = true): number {
 
 /** Buyer cashback: % of Callit's fee (after Jupiter's cut) on every buy, paid once the buyer has CASHBACK_MIN_POINTS. */
 export const CASHBACK_PCT = BUCKETS.find((b) => b.key === 'cashback')!.buy;
+
+/**
+ * Cashback tiers by SEASON points (points don't reset on claim, only when a new season starts).
+ * The rate is fixed when the buy is credited. Unlocking (CASHBACK_MIN_POINTS) works on all-time points,
+ * so cashback you already earned never locks again in a new season.
+ * Budget: on a normal buy Callit's slice is referral 10 + buyback 20 + treasury 60, so 50% cashback fits.
+ * On a buy through a call the caller can take up to 50% and buyback 15 + referral 10, so cashback there is
+ * capped at CASHBACK_CALL_CAP (25%): Callit never pays out more than the fee it took.
+ */
+export const CASHBACK_TIERS: { pts: number; pct: number }[] = [
+  { pts: 20000, pct: 50 },
+  { pts: 10000, pct: 30 },
+  { pts: 1000, pct: 10 },
+];
+export const CASHBACK_CALL_CAP = 25;
+export function cashbackPct(seasonPts: number, viaCall: boolean): number {
+  const t = CASHBACK_TIERS.find((x) => seasonPts >= x.pts);
+  const pct = t ? t.pct : CASHBACK_PCT; // under 1,000: still credited at 10%, unlocks at 1,000
+  return viaCall ? Math.min(pct, CASHBACK_CALL_CAP) : pct;
+}
+
+/** Season: points count toward cashback tiers and the season boards from SEASON_START (ISO date). Unset = all time. */
+export function seasonStart(): Date {
+  const d = Date.parse(process.env.SEASON_START || '');
+  return Number.isFinite(d) ? new Date(d) : new Date(0);
+}
+
+/**
+ * Referrals. Every user's link is callit.buzz/?ref=<handle>; the invite sticks only on a brand-new account.
+ * - Fee share: the inviter earns REFERRAL_PCT of Callit's fee on every verified buy their invitee makes, for good.
+ * - Points: +REFERRAL.activePts per ACTIVE invite (the invitee made a verified trade worth REFERRAL.activateUsd+).
+ *   Sign-ups alone count for nothing, so bot accounts can't farm points.
+ * - Daily bonus: active invites on one UTC day unlock each tier once: 10 → +25, 25 → +75, 50 → +200, 100 → +500.
+ */
+export const REFERRAL_PCT = BUCKETS.find((b) => b.key === 'referrer')!.buy;
+export const REFERRAL = {
+  activePts: 10,
+  activateUsd: () => num(process.env.REF_ACTIVATE_USD, 5),
+  dayBonus: [ { n: 10, pts: 25 }, { n: 25, pts: 75 }, { n: 50, pts: 200 }, { n: 100, pts: 500 } ],
+};
+export const referralOn = () => process.env.REFERRALS !== '0';
+
+/**
+ * Call points: +5 for making a call, for your first CALL_POINTS.perDay calls each UTC day. Calls are free,
+ * so the daily cap is what stops spam calls from farming the board. Running calls earn far more (2X, target, milestones).
+ */
+export const CALL_POINTS = { pts: 5, perDay: 3 };
+
+/**
+ * Creators (viral posts). Creator points are their OWN tally: they never count toward cashback tiers, the
+ * points board or caller rewards, and only creator points earn creator rewards. Stricter than callers:
+ * - only regular posts (not calls), from the last CREATOR.windowDays
+ * - only engagement from REAL accounts: 3+ days old with a call or a verified trade, never the author
+ * - a post earns nothing until CREATOR.minReal different real accounts engaged with it
+ * - like 1 · reply 2 · repost or quote 3 · capped at CREATOR.perPostCap per post
+ * Rewards come from a small fixed season pool set by the team (smaller than caller and cashback payouts).
+ * CREATOR_POINTS=0 switches tracking off.
+ */
+export const CREATOR = { windowDays: 7, minReal: 10, realMinAgeDays: 3, like: 1, reply: 2, repost: 3, perPostCap: 300 };
+export const creatorOn = () => process.env.CREATOR_POINTS !== '0';
 // 1,000 points = $1,000 traded at 10 pts per $10 (was 100 at the old 1-per-$10 rate: same unlock, new scale).
 export const cashbackMinPoints = () => num(process.env.CASHBACK_MIN_POINTS, 1000);
 

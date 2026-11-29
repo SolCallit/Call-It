@@ -5,6 +5,7 @@ import { supabaseAdmin } from '@/lib/supabase/admin';
 import { toHandle } from '@/lib/auth/handle';
 import type { CallitProfile } from '@/lib/auth/types';
 import { welcomeNewUser } from '@/lib/notify/welcome';
+import { referralOn } from '@/lib/fees/model';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -33,6 +34,9 @@ export async function POST(req: Request) {
   };
 
   if (!db) return fallback('no_database_config');
+  // Invite link (callit.buzz/?ref=<handle>): the client sends the code it saved. Only used on a brand-new account.
+  const body = (await req.json().catch(() => ({}))) as { ref?: unknown };
+  const refCode = typeof body.ref === 'string' ? body.ref.replace(/[^A-Za-z0-9_]/g, '').slice(0, 30) : '';
 
   const existing = await db.from('profiles').select('*').eq('privy_id', privyId).maybeSingle();
   if (existing.error) return fallback(`db_read: ${existing.error.message}`);
@@ -58,6 +62,7 @@ export async function POST(req: Request) {
       .select('*')
       .single();
     if (!ins.error) {
+      await attachReferral(db, ins.data.id, refCode).catch(() => {});
       await welcomeNewUser(db, {
         profileId: ins.data.id, handle: ins.data.handle, name: info.name,
         email: info.email, signupMethod: info.signupMethod,
@@ -70,4 +75,14 @@ export async function POST(req: Request) {
     if (again.data) return NextResponse.json({ profile: again.data, isNew: false, persisted: true });
   }
   return fallback('handle_taken');
+}
+
+/** Links a brand-new account to whoever invited it. Never yourself; silently skipped before migration 0029. */
+async function attachReferral(db: NonNullable<ReturnType<typeof supabaseAdmin>>, profileId: string, code: string) {
+  if (!code || !referralOn()) return;
+  // _ is a LIKE wildcard: escape it so the handle matches literally.
+  const { data: inviter } = await db.from('profiles').select('id').ilike('handle', code.replace(/_/g, '\\_')).maybeSingle();
+  if (!inviter || inviter.id === profileId) return;
+  await db.from('profiles').update({ referred_by: inviter.id, referred_at: new Date().toISOString() })
+    .eq('id', profileId).is('referred_by', null);
 }

@@ -247,7 +247,9 @@ export default function AuthBridge() {
       try {
         const token = await getAccessToken();
         if (!token) throw new Error('no_access_token');
-        const r = await fetch('/api/session', { method: 'POST', headers: { authorization: `Bearer ${token}` } });
+        let ref = '';
+        try { ref = localStorage.getItem('callit.ref') || ''; } catch { /* storage blocked */ }
+        const r = await fetch('/api/session', { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify(ref ? { ref } : {}) });
         if (!r.ok) throw new Error(`session_http_${r.status}`);
         const j = (await r.json()) as { profile: CallitProfile; isNew: boolean; persisted?: boolean; reason?: string };
         if (j.persisted === false) console.warn('[callit] profile not saved:', j.reason);

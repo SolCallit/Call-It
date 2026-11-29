@@ -1,6 +1,6 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { callerShare, followerInProfit, CALLER_MIN_X, JUP_CUT, CASHBACK_PCT, POINTS, MILESTONES, MOONSHOT_FROM_X, moonshotMinMc } from '@/lib/fees/model';
+import { callerShare, followerInProfit, cashbackPct, seasonStart, CALLER_MIN_X, JUP_CUT, POINTS, MILESTONES, MOONSHOT_FROM_X, moonshotMinMc } from '@/lib/fees/model';
 
 /**
  * Feeds this minute's MC readings into each call's rolling average (posts.x_avg / peak_x).
@@ -85,13 +85,27 @@ export async function settleEarnings(db: SupabaseClient): Promise<{ credited: nu
  */
 export async function creditCashback(db: SupabaseClient): Promise<{ credited: number; usd: number }> {
   const since = new Date(Date.now() - 3 * 864e5).toISOString();
-  const { data: buys, error } = await db.from('transactions').select('signature, profile_id, fee_usd')
+  const { data: buys, error } = await db.from('transactions').select('signature, profile_id, fee_usd, call_ref')
     .eq('kind', 'buy').eq('verified', true).gt('fee_usd', 0).gte('created_at', since).limit(3000);
   if (error || !buys?.length) return { credited: 0, usd: 0 };
-  const rows = (buys as { signature: string; profile_id: string; fee_usd: number }[]).map((b) => ({
-    profile_id: b.profile_id, kind: 'cashback', call_id: null, tx_signature: 'cb:' + b.signature, bought_in: false,
-    share_pct: CASHBACK_PCT, fee_usd: Number(b.fee_usd), usd: +(Number(b.fee_usd) * (1 - JUP_CUT) * (CASHBACK_PCT / 100)).toFixed(6),
-  })).filter((r) => r.usd > 0);
+  const list = buys as { signature: string; profile_id: string; fee_usd: number; call_ref: string | null }[];
+  // Skip trades already credited, so the tier is only looked up for new ones.
+  const { data: done } = await db.from('earnings').select('tx_signature').in('tx_signature', list.map((b) => 'cb:' + b.signature));
+  const seen = new Set((done || []).map((d: { tx_signature: string }) => d.tx_signature));
+  const fresh = list.filter((b) => !seen.has('cb:' + b.signature));
+  if (!fresh.length) return { credited: 0, usd: 0 };
+  // Tier = the buyer's points this season (creator points never count).
+  const season = new Map<string, number>();
+  const { data: pts } = await db.from('points').select('profile_id, amount').in('profile_id', [...new Set(fresh.map((b) => b.profile_id))])
+    .gte('created_at', seasonStart().toISOString()).neq('kind', 'creator').limit(50000);
+  for (const r of (pts || []) as { profile_id: string; amount: number }[]) season.set(r.profile_id, (season.get(r.profile_id) || 0) + Number(r.amount));
+  const rows = fresh.map((b) => {
+    const pct = cashbackPct(season.get(b.profile_id) || 0, !!b.call_ref && /^[0-9a-f-]{36}$/i.test(b.call_ref));
+    return {
+      profile_id: b.profile_id, kind: 'cashback', call_id: null, tx_signature: 'cb:' + b.signature, bought_in: false,
+      share_pct: pct, fee_usd: Number(b.fee_usd), usd: +(Number(b.fee_usd) * (1 - JUP_CUT) * (pct / 100)).toFixed(6),
+    };
+  }).filter((r) => r.usd > 0);
   if (!rows.length) return { credited: 0, usd: 0 };
   const { error: e2 } = await db.from('earnings').upsert(rows, { onConflict: 'tx_signature', ignoreDuplicates: true });
   if (e2) { console.warn('[cashback]', e2.message); return { credited: 0, usd: 0 }; } // migration 0015 not run yet
