@@ -53,8 +53,12 @@ export const isMint = (s: string) => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s);
    - after a 429, no GeckoTerminal calls for GT_PAUSE_MS: piling on only extends the block
    - a 404 (token or pool GeckoTerminal doesn't track, e.g. a fresh pump.fun curve) isn't asked again for GT_MISS_MS
    - the last good answer per URL is kept for STALE_MS and served whenever GeckoTerminal fails or is paused */
-const GT_PAUSE_MS = 30_000, GT_MISS_MS = 20 * 60_000, STALE_MS = 15 * 60_000, STALE_MAX = 400;
+const GT_PAUSE_MS = 30_000, GT_MISS_MS = 20 * 60_000, STALE_MS = 15 * 60_000, STALE_MAX = 800;
 let gtPausedUntil = 0;
+/* Jupiter's free tier: ~60 calls a minute per account. After a 429, pause JUP_PAUSE_MS and serve the last good answer. */
+const JUP_PAUSE_MS = 10_000;
+let jupPausedUntil = 0;
+const isJUP = (url: string) => url.startsWith(JUP);
 const gtMiss = new Map<string, number>();
 const lastGood = new Map<string, { at: number; body: unknown }>();
 const isGT = (url: string) => url.startsWith(GT);
@@ -68,7 +72,8 @@ function remember(url: string, body: unknown) {
 }
 
 async function getJSON<T>(url: string, revalidate: number, headers: Record<string, string> = {}): Promise<T | null> {
-  const gt = isGT(url), path = url.split('?')[0];
+  const gt = isGT(url), jup = isJUP(url), path = url.split('?')[0];
+  if (jup && Date.now() < jupPausedUntil) return stale<T>(url);
   if (gt) {
     const miss = gtMiss.get(path);
     if (miss && Date.now() - miss < GT_MISS_MS) return null;
@@ -78,22 +83,23 @@ async function getJSON<T>(url: string, revalidate: number, headers: Record<strin
     const r = await fetch(url, { headers: { accept: 'application/json', ...headers }, next: { revalidate } });
     if (!r.ok) {
       if (gt && r.status === 429) gtPausedUntil = Date.now() + GT_PAUSE_MS;
+      if (jup && r.status === 429) jupPausedUntil = Date.now() + JUP_PAUSE_MS;
       if (gt && r.status === 404) { if (gtMiss.size > 5000) gtMiss.clear(); gtMiss.set(path, Date.now()); }
       // A 404 is an answer, not an outage: only log the ones that matter.
       if (r.status !== 404) console.error('[market] upstream', r.status, path);
-      return gt ? stale<T>(url) : null;
+      return gt || jup ? stale<T>(url) : null;
     }
     const body = (await r.json()) as T;
-    if (gt) remember(url, body);
+    if (gt || jup) remember(url, body);
     return body;
   } catch (e) {
     console.error('[market] fetch failed', path, e);
-    return gt ? stale<T>(url) : null;
+    return gt || jup ? stale<T>(url) : null;
   }
 }
 
 /** For tests only: clears the GeckoTerminal guards. */
-export function _resetGtGuards() { gtPausedUntil = 0; gtMiss.clear(); lastGood.clear(); }
+export function _resetGtGuards() { gtPausedUntil = 0; jupPausedUntil = 0; gtMiss.clear(); lastGood.clear(); }
 
 const jupHeaders = (): Record<string, string> => (process.env.JUPITER_API_KEY ? { 'x-api-key': process.env.JUPITER_API_KEY } : {});
 /** Token names/symbols are attacker-controlled on-chain text and the UI builds HTML from them: strip

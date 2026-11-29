@@ -1218,3 +1218,20 @@ html:has(body.lock){overflow:hidden}
 .chskel,.pskel i,.pskel b{background:linear-gradient(90deg,var(--bg2) 0%,color-mix(in srgb,var(--line) 70%,var(--bg2)) 50%,var(--bg2) 100%)!important;background-size:200% 100%!important;animation:skShimmer 1.2s linear infinite}
 @keyframes skShimmer{from{background-position:200% 0}to{background-position:-200% 0}}
 @media (prefers-reduced-motion:reduce){#view.v-left,#view.v-right,#view.v-in,#view.v-fade{animation:none}}
+
+/* ---------- Instant feed preview (lib/legacy/prefetch.ts): shown only until the app draws ---------- */
+.pvw{position:fixed;inset:0;z-index:2990;background:var(--bg);overflow:hidden;transition:opacity .22s ease;padding-top:env(safe-area-inset-top,0px)}
+.pvw.out{opacity:0;pointer-events:none}
+.pvw-h{display:flex;align-items:center;gap:10px;height:56px;padding:0 16px;border-bottom:1px solid var(--line)}
+.pvw-h .mark{width:30px;height:30px;border-radius:9px}
+.pvw-h b{font:800 20px/1 var(--display)}
+.pvw-h i{margin-left:auto;width:90px;height:30px;border-radius:999px;background:var(--bg2)}
+.pvw-l{max-width:640px;margin:0 auto}
+.pvw-c{display:flex;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.pvw-a{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;overflow:hidden;background:var(--hi);color:#fff;font:700 14px var(--body)}
+.pvw-a img{width:100%;height:100%;object-fit:cover}
+.pvw-b{min-width:0;flex:1}
+.pvw-n{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pvw-n span{color:var(--muted)}
+.pvw-t{display:inline-block;margin-top:6px;padding:3px 10px;border-radius:999px;background:var(--bg2);border:1px solid var(--line);font:700 12.5px var(--body)}
+.pvw-b p{margin:6px 0 0;font-size:15px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;color:var(--text)}

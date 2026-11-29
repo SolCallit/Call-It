@@ -327,7 +327,8 @@ let PINAT=0;function loadPinned(){if(Date.now()-PINAT<20000)return;PINAT=Date.no
  API('/api/posts/react?ref='+encodeURIComponent(BOTPOST.id)).then(j=>{if(!j)return;const was=JSON.stringify([BOTPOST.likes,BOTPOST.reposts,BOTPOST.replies,BOTPOST.liked,BOTPOST.reposted]);
   Object.assign(BOTPOST,{likes:+j.likes||0,reposts:+j.reposts||0,replies:+j.replies||0,liked:!!j.liked,reposted:!!j.reposted});BOTPOST.views=Math.max(BOTPOST.likes*9+BOTPOST.replies*14,BOTPOST.likes+BOTPOST.reposts);
   if(JSON.stringify([BOTPOST.likes,BOTPOST.reposts,BOTPOST.replies,BOTPOST.liked,BOTPOST.reposted])!==was&&['home','post'].includes(currentRoute()))render()}).catch(()=>{})}
-function loadPosts(){loadPinned();if(PBUSY)return;PBUSY=1;API('/api/posts?limit=60').then(j=>{if(mergePosts(j.posts||[])&&['home','profile','lists','callerboard'].includes(currentRoute()))render();setTimeout(peakSync,800)}).catch(()=>{}).finally(()=>{PBUSY=0})}
+function loadPosts(){loadPinned();if(PBUSY)return;PBUSY=1;const pf=window.__pfPosts;window.__pfPosts=null;
+ (pf&&Date.now()-pf.at<20000?pf.p.then(j=>j||API('/api/posts?limit=60')):API('/api/posts?limit=60')).then(j=>{if(mergePosts(j.posts||[])&&['home','profile','lists','callerboard'].includes(currentRoute()))render();setTimeout(peakSync,800)}).catch(()=>{}).finally(()=>{PBUSY=0})}
 function loadMe(){if(!SYNC())return;API('/api/me').then(j=>{
   S.following=new Set(j.following||[]);S.muted=new Set(j.muted||[]);S.blocked=new Set(j.blocked||[]);S.lists=j.lists||[];S.followers=j.followers||0;
   if(Array.isArray(j.watchlist))S.watch=new Set(j.watchlist);
@@ -2315,7 +2316,7 @@ function render(){if(isPhone())document.body.classList.add('collapsed');const [,
   messages:()=>vMessages(p),lists:()=>vLists(p),
   bot:vBot,airdrop:vAirdrop,feedback:vFeedback,settings:vSettings,news:vNews,premium:vPremium,notifications:vNotifs,assistant:vAssistant,bookmarks:vBookmarks,tag:()=>vTag(p),legal:()=>vLegal(p),alerts:vAlerts,quotes:()=>vQuotes(p)}[r]||vHome)();
  parkChart();
- $('#view').innerHTML=html;viewMotion(r,p,html);document.body.classList.toggle('mwide',r!=='home');document.body.dataset.route=r;drawRail();chrome(r);renderSwaps();skin($('#view'));syncLanding();mountLiveChart();setTimeout(spkSync,60);if(window.__callitIslands)window.__callitIslands($('#view'));
+ $('#view').innerHTML=html;if(!window.__callitBooted){window.__callitBooted=1;const pv=document.getElementById('pvw');if(pv){pv.classList.add('out');setTimeout(()=>pv.remove(),250)}}viewMotion(r,p,html);document.body.classList.toggle('mwide',r!=='home');document.body.dataset.route=r;drawRail();chrome(r);renderSwaps();skin($('#view'));syncLanding();mountLiveChart();setTimeout(spkSync,60);if(window.__callitIslands)window.__callitIslands($('#view'));
  if(r==='post'){wireAttach($('#rbox'),RDRAFT,()=>drawRMedia());if(S.focusReply){S.focusReply=false;setTimeout(()=>{const i=$('#rin');i&&i.focus()},60)}}}
 
 /* ---------- modals ---------- */

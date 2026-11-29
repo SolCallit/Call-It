@@ -7,6 +7,7 @@ import './v7.css';
 import './v8.css';
 import './v9.css';
 import './v10.css';
+import { PREFETCH_JS } from '@/lib/legacy/prefetch';
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.callit.buzz';
 
@@ -60,6 +61,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             __html: "(function(){var l=document.getElementById('gfonts');if(!l)return;var on=function(){l.media='all'};l.addEventListener('load',on);if(l.sheet)on()})()",
           }}
         />
+        {/* Starts the Home feed request before any app code downloads; see lib/legacy/prefetch.ts. */}
+        <script dangerouslySetInnerHTML={{ __html: PREFETCH_JS }} />
         <noscript>
           <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
         </noscript>
