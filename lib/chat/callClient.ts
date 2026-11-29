@@ -10,7 +10,7 @@
  * The peer with the smaller id always makes the offer, so two people joining at once never collide.
  */
 import type { RealtimeChannel } from '@supabase/supabase-js';
-import { supabaseBrowser } from '@/lib/supabase/browser';
+import { supabaseBrowser, loadSupabaseBrowser, supabaseConfigured } from '@/lib/supabase/browser';
 
 type Kind = 'audio' | 'video';
 type Api = (path: string, o?: { body?: unknown }) => Promise<any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -64,9 +64,10 @@ export function initCalls(deps: CallDeps) {
 }
 
 /** Listen for incoming calls on this person's private ring channel (name comes from the server). */
-export function listenForCalls(topic: string | null | undefined) {
-  const sb = supabaseBrowser();
-  if (!topic || !sb || topic === ringName) return;
+export async function listenForCalls(topic: string | null | undefined) {
+  if (!topic || topic === ringName) return;
+  const sb = await loadSupabaseBrowser();
+  if (!sb || topic === ringName) return;
   if (ringCh) sb.removeChannel(ringCh);
   ringName = topic;
   ringCh = sb.channel(topic)
@@ -79,7 +80,7 @@ export function listenForCalls(topic: string | null | undefined) {
 export async function startCall(chatId: string, kind: Kind) {
   if (!D) return;
   if (S.id) return showUI();
-  if (!canCall()) return;
+  if (!canCall() || !(await loadSupabaseBrowser())) return;
   const stream = await getMedia(kind);
   if (!stream) return;
   try {
@@ -92,7 +93,7 @@ export async function joinCall(callId: string, kindHint?: Kind) {
   if (!D) return;
   if (S.id === callId) return showUI();
   if (S.id) return D.toast('You’re already on a call');
-  if (!canCall()) return;
+  if (!canCall() || !(await loadSupabaseBrowser())) return;
   const stream = await getMedia(kindHint || 'audio');
   if (!stream) return;
   try {
@@ -106,7 +107,7 @@ export async function joinCall(callId: string, kindHint?: Kind) {
 }
 
 function canCall() {
-  if (!supabaseBrowser()) { D!.toast('Calls need Supabase Realtime (NEXT_PUBLIC_SUPABASE_URL / ANON_KEY)'); return false; }
+  if (!supabaseConfigured()) { D!.toast('Calls need Supabase Realtime (NEXT_PUBLIC_SUPABASE_URL / ANON_KEY)'); return false; }
   if (!window.RTCPeerConnection || !navigator.mediaDevices?.getUserMedia) { D!.toast('This browser can’t make calls'); return false; }
   return true;
 }

@@ -9,12 +9,10 @@
  */
 import { fetchFeed, fetchToken, fetchTokens, searchTokens, fmtSmall } from '@/lib/market/client';
 let CHMOD=null;const chartMod=()=>CHMOD||(CHMOD=import('@/lib/market/chart'));
-import { openImageEditor } from '@/lib/media/imageEditor';
 import { walletBalances, swap as jupSwap, withdraw as doWithdraw, toBaseUnits, qrSvg, SOL_MINT, USDC_MINT, placeOrder, listOrders, cancelOrder, reportTxError } from '@/lib/wallet/client';
 import { friendlyError, isUserCancel } from '@/lib/errors';
 import { guardPublic } from '@/lib/chat/guard';
 import { PRIVATE_ON, PRIVATE_BETA, PRIVATE_TOKENS, HELIUS_PRIVATE_ON, HELIUS_PRIVATE_BETA, PRIVATE_SWAP_SOON } from '@/lib/privacy/config';
-import { DOCS_MD } from '@/lib/docs/content';
 import { walletArt, artSeed, nextArtOnLogin } from '@/lib/legacy/art';
 import { initCalls, listenForCalls, startCall, joinCall, activeCallId, CALL_ICONS } from '@/lib/chat/callClient';
 
@@ -3080,7 +3078,7 @@ function wireAttach(root,st,onChange){if(!root)return;const txt=root.querySelect
  root.addEventListener('click',e=>{const x=e.target.closest('[data-rmm]');if(x){st.media.splice(+x.dataset.rmm,1);onChange();return}
   /* Tap Edit (or the photo itself) to crop, draw, write, blur or add emoji. */
   const ed=e.target.closest('[data-edm]')||(e.target.matches&&e.target.matches('.mcell img')&&e.target.parentElement.querySelector('[data-edm]'));
-  if(ed){e.preventDefault();const i=+ed.dataset.edm;openImageEditor(st.media[i]).then(out=>{if(out){st.media[i]=out;onChange()}}).catch(er=>toast(er.message||'Couldn’t open the editor'))}})}
+  if(ed){e.preventDefault();const i=+ed.dataset.edm;import('@/lib/media/imageEditor').then(m=>m.openImageEditor(st.media[i])).then(out=>{if(out){st.media[i]=out;onChange()}}).catch(er=>toast(er.message||'Couldn’t open the editor'))}})}
 document.addEventListener('click',e=>{const p=document.querySelector('.emo');if(p&&!e.target.closest('.emo,[data-att="emoji"]'))p.remove();const g=document.querySelector('.gifp');if(g&&!e.target.closest('.gifp,[data-att="gifs"]'))g.remove()});
 /* Tap any post image to view it full screen. Swipe or use the arrows for the others in the same post. */
 function openViewer(list,at){let i=at;const ov=document.createElement('div');ov.className='lbox';ov.setAttribute('role','dialog');ov.setAttribute('aria-modal','true');ov.setAttribute('aria-label','Image viewer');
@@ -4053,7 +4051,9 @@ function md(src){const L=src.split('\n'),out=[];let i=0;
    out.push(`<${ol?'ol':'ul'}>${items.map(x=>`<li>${mdInline(x)}</li>`).join('')}</${ol?'ol':'ul'}>`);continue}
   const para=[];while(i<L.length&&L[i].trim()&&!/^(#|\||- |\d+\. )/.test(L[i])){para.push(L[i]);i++}out.push(`<p>${mdInline(para.join(' '))}</p>`)}
  return out.join('')}
-function vDocs(){const toc=[...DOCS_MD.matchAll(/^## (.*)$/gm)].map(m=>m[1]);
+let DOCS_MD='';
+function vDocs(){if(!DOCS_MD){import('@/lib/docs/content').then(m=>{DOCS_MD=m.DOCS_MD;if(currentRoute()==='docs')render()}).catch(()=>{});return `<div class="docs"><div class="pad"><div class="chskel"></div><div class="chskel"></div><div class="chskel"></div></div></div>`}
+ const toc=[...DOCS_MD.matchAll(/^## (.*)$/gm)].map(m=>m[1]);
  return `<div class="docs"><header class="dhero"><span class="dkick">${ic('docs',14)} Docs</span><h1>Call it. Get Paid.</h1><p>Everything about Callit: how to use it, how you get paid, the fees, the tech and the API.</p>
  <div class="dhacts"><a class="btn primary" href="#/transparency">${ic('eye',16)} Transparency</a>${socials('sm')}</div></header>
  <nav class="dtoc" aria-label="On this page">${toc.map(t=>`<a href="#/docs" data-act="dgo" data-f="d-${mdSlug(t)}">${esc(t)}</a>`).join('')}</nav>
