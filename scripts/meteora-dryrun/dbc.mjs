@@ -61,7 +61,7 @@ const b1 = await conn.getBalance(payer.publicKey);
 console.log('\n1. Curve config created', ex(sigCfg), '| cost', sol(b0 - b1), 'SOL');
 
 const baseMint = Keypair.generate();
-const sigPool = await send(await client.pool.createPool({ name: 'Callit Test', symbol: 'CALLT', uri: 'https://callit.buzz',
+const sigPool = await send(await client.creator.createPool({ name: 'Callit Test', symbol: 'CALLT', uri: 'https://callit.buzz',
   payer: payer.publicKey, poolCreator: payer.publicKey, config: config.publicKey, baseMint: baseMint.publicKey }), [payer, baseMint]);
 const b2 = await conn.getBalance(payer.publicKey);
 const pool = deriveDbcPoolAddress(NATIVE_MINT, baseMint.publicKey, config.publicKey);
