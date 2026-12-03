@@ -132,9 +132,15 @@ export default function AuthBridge() {
         const { signature } = await guarded(signMessage({ message: new TextEncoder().encode(text), wallet: w }));
         return bytesToB64(signature);
       },
-      // Raw-bytes signature, for Private Withdraw's key derivation. Same wallet rules as signMsg.
+      // Raw-bytes signature, for Helius Privacy Rings only (key unlock + private send approval).
+      // Helius rebuilds the private-balance keys from a signature over one exact message, and some
+      // wallet apps (Jupiter) rewrite that message before signing. So when the user's own Privy
+      // wallet holds the same address (their Callit wallet imported into another app), Privy signs:
+      // it signs the bytes as given. Otherwise the usual wallet rules apply.
       signBytes: async (b64, owner) => {
-        const w = await waitWallet(owner, true);
+        const picked = await waitWallet(owner, true);
+        const own = live.current.wallets.find((x) => x.address === picked.address && (x as { standardWallet?: { isPrivyWallet?: boolean } }).standardWallet?.isPrivyWallet);
+        const w = own || picked;
         const { signature } = await guarded(signMessage({ message: b64ToBytes(b64), wallet: w }));
         return bytesToB64(signature);
       },
