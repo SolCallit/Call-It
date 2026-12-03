@@ -322,7 +322,10 @@ export async function sendPrivately(
       wallet: s.wallet,
       keys: s.keys,
       feePayer: l.kit.address(gas.address),
-      owner: ownerSigner(l, p.owner, step),
+      // No `owner`: that switches the SDK to the in-proof signature circuit (confidentialEddsa), which
+      // Helius has disabled on mainnet (program error 7083 CircuitFeatureDisabled). Without it the SDK
+      // uses the standard circuit and lists the owner as a transaction signer, so the wallet signs
+      // the transaction below, exactly like Add funds does. The gas wallet still pays the fee.
       recipient,
       amount: BigInt(Math.floor(p.amount * 1e9)),
     });
@@ -344,8 +347,17 @@ export async function sendPrivately(
     }
     throw new PrivateError(`The private send couldn’t be prepared (${codes.join(' → ') || 'unknown'}). Your private balance is unchanged.`, 'prove', e);
   }
+  step('Approve the private send in your wallet…');
+  const unsigned = l.kit.getBase64EncodedWireTransaction(tx as Parameters<Kit['getBase64EncodedWireTransaction']>[0]);
+  let b64: string;
+  try {
+    b64 = await callitWallet().signTx(unsigned, p.owner, 'solana:mainnet');
+  } catch (e) {
+    const m = String((e as Error)?.message || e);
+    if (/REJECT|DENIED|CANCEL|declin/i.test(m)) throw new PrivateError('Signature cancelled. Nothing moved.', 'sign', e);
+    throw new PrivateError('Your wallet couldn’t sign the private send. Your private balance is unchanged.', 'sign', e);
+  }
   step('Sending privately…');
-  const b64 = l.kit.getBase64EncodedWireTransaction(tx as Parameters<Kit['getBase64EncodedWireTransaction']>[0]);
   // Signed-in users only (stops gas-wallet drain by bots); the server verifies and forgets — nothing is logged.
   const token = await callitWallet().token().catch(() => null);
   const r = await fetch('/api/privacy/hgas', {
