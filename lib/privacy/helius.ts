@@ -358,10 +358,21 @@ export async function sendPrivately(
   }
   if (gas) return relaySponsored(l, s, tx, step);
   step('Approve the private send in your wallet…');
-  const unsigned = l.kit.getBase64EncodedWireTransaction(tx as Parameters<Kit['getBase64EncodedWireTransaction']>[0]);
+  // Helius builds version 1 transactions, which wallet transaction signers can't decode yet
+  // ("Reached end of buffer unexpectedly"). A transaction signature is just an ed25519 signature
+  // over the message bytes, so the wallet signs those bytes directly (same raw path as the unlock)
+  // and we attach the signature. Verified locally before anything is sent.
   let b64: string;
   try {
-    b64 = await callitWallet().signTx(unsigned, p.owner, 'solana:mainnet');
+    const t = tx as { messageBytes: Uint8Array; signatures: Record<string, Uint8Array | null> };
+    if (!t?.messageBytes || !t.signatures || !(p.owner in t.signatures)) throw new Error('owner_not_signer');
+    const sig = b64ToBytes(await callitWallet().signBytes!(bytesToB64(new Uint8Array(t.messageBytes)), p.owner));
+    const { ed25519 } = await import('@noble/curves/ed25519');
+    if (sig.length !== 64 || !ed25519.verify(sig, new Uint8Array(t.messageBytes), ownerBytes(l, p.owner), { zip215: false })) {
+      throw new Error('signature_mismatch');
+    }
+    const signed = { ...t, signatures: { ...t.signatures, [p.owner]: sig } };
+    b64 = l.kit.getBase64EncodedWireTransaction(signed as unknown as Parameters<Kit['getBase64EncodedWireTransaction']>[0]);
   } catch (e) {
     const m = String((e as Error)?.message || e);
     if (/REJECT|DENIED|CANCEL|declin/i.test(m)) throw new PrivateError('Signature cancelled. Nothing moved.', 'sign', e);
