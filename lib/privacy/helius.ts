@@ -107,6 +107,45 @@ async function client(l: Libs): Promise<Client> {
 
 const ownerBytes = (l: Libs, owner: string) => new Uint8Array(l.kit.getAddressEncoder().encode(l.kit.address(owner)));
 
+/**
+ * Helius derives the private keys from the wallet's signature over one exact message. Some wallet apps
+ * rewrite a Solana off-chain message before signing it, which gives a valid signature over the wrong
+ * bytes (TRANSACTION_INVALID_DERIVATION_SEED). Check it here, work out what the wallet actually signed,
+ * report that (no signature or key is sent), and explain it in plain words.
+ */
+async function checkDerivationSig(l: Libs, owner: string, msg: Uint8Array, seed: Uint8Array) {
+  if (seed.length !== 64) {
+    const e = new PrivateError('Your wallet returned an unexpected signature, so the private balance can’t be unlocked with it. Use Privacy Cash for now.', 'unlock', { variant: `len_${seed.length}` });
+    reportPrivateError(e, owner);
+    throw e;
+  }
+  const { ed25519 } = await import('@noble/curves/ed25519');
+  const pub = ownerBytes(l, owner);
+  const ok = (m: Uint8Array, zip215 = false) => { try { return ed25519.verify(seed, m, pub, { zip215 }); } catch { return false; } };
+  if (ok(msg)) return;
+  const enc = new TextEncoder();
+  const cat = (...parts: (Uint8Array | number[])[]) => { const o = new Uint8Array(parts.reduce((n, x) => n + x.length, 0)); let i = 0; for (const x of parts) { o.set(x, i); i += x.length; } return o; };
+  const magic = msg.slice(0, 16), payload = msg.slice(85), len = [payload.length & 0xff, payload.length >> 8];
+  const tries: [string, Uint8Array][] = [
+    ['payload_only', payload],
+    ['utf8_roundtrip', enc.encode(new TextDecoder().decode(msg))],
+    ['no_magic', msg.slice(16)],
+    ['v1_envelope', cat(magic, [1], [1], pub, payload)],
+    ['v1_envelope_len', cat(magic, [1], [1], pub, len, payload)],
+    ['double_wrapped_v0', cat(magic, [0], new Uint8Array(32), [0], [1], pub, [msg.length & 0xff, msg.length >> 8], msg)],
+    ['hex_text', enc.encode(Array.from(msg, (b) => b.toString(16).padStart(2, '0')).join(''))],
+    ['base64_text', enc.encode(bytesToB64(msg))],
+  ];
+  const hit = tries.find(([, m]) => ok(m))?.[0] || (ok(msg, true) ? 'zip215_only' : 'none');
+  const e = new PrivateError(
+    hit === 'none'
+      ? 'The signature came from a different wallet than the one you’re signed in with, or your wallet changed the message. Helius Rings can’t unlock with it. Use Privacy Cash for now.'
+      : 'Your wallet app changes this message before signing it, so Helius Rings can’t unlock your private balance from this wallet. Use Privacy Cash for now, or sign in with email, Google or X to use the Callit wallet.',
+    'unlock', { variant: hit });
+  reportPrivateError(e, owner);
+  throw e;
+}
+
 /** One free signature over the SDK's derivation message unlocks the private balance keys. */
 async function unlock(owner: string, step: (m: string) => void): Promise<{ l: Libs; s: NonNullable<typeof SESSION> }> {
   const l = await libs();
@@ -118,6 +157,7 @@ async function unlock(owner: string, step: (m: string) => void): Promise<{ l: Li
     new Promise<never>((_, rej) => setTimeout(() => rej(new PrivateError('Your wallet didn’t answer. Open it, then try again.', 'sign')), 120_000)),
   ]);
   const seed = b64ToBytes(sigB64);
+  await checkDerivationSig(l, owner, msg, seed);
   step('Connecting to Helius Privacy…');
   const c = await client(l);
   const keys = l.spr.LocalKeys.fromDerivationSeed({ solanaPublicKey: l.kit.address(owner), derivationSeed: seed }, c.proofService);
@@ -368,7 +408,7 @@ export function reportPrivateError(e: unknown, owner?: string) {
     headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
     body: JSON.stringify({
       action: 'private', wallet: owner, stage: pe?.stage || 'unknown', message: scrub(pe?.message || e),
-      raw: { chain, programErr: relay?.programErr ?? null, logs: (relay?.logs || []).map(scrub) },
+      raw: { chain, programErr: relay?.programErr ?? null, logs: (relay?.logs || []).map(scrub), variant: (pe?.raw as { variant?: string } | undefined)?.variant ?? null },
     }),
   })).catch(() => {});
 }
