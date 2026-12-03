@@ -2,7 +2,6 @@ name: Meteora devnet dry run
 on:
   push:
     branches: [meteora-devnet-dryrun]
-    paths: ['scripts/meteora-dryrun/**', '.github/workflows/meteora-devnet-dryrun.yml']
 jobs:
   dryrun:
     runs-on: ubuntu-latest
@@ -14,5 +13,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
+      # Throwaway devnet test wallet, kept between runs in the build cache (not in the repo).
+      - uses: actions/cache/restore@v4
+        with: { path: scripts/meteora-dryrun/wallet, key: devnet-test-wallet-v1 }
       - run: npm install --no-audit --no-fund
       - run: node run.mjs
+      - uses: actions/cache/save@v4
+        if: always() && hashFiles('scripts/meteora-dryrun/wallet/devnet.json') != ''
+        continue-on-error: true
+        with: { path: scripts/meteora-dryrun/wallet, key: devnet-test-wallet-v1 }
