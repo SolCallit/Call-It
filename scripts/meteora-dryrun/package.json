@@ -1,0 +1,11 @@
+{
+  "name": "meteora-devnet-dryrun",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@meteora-ag/cp-amm-sdk": "1.5.1",
+    "@solana/spl-token": "0.4.13",
+    "@solana/web3.js": "1.98.2",
+    "bn.js": "5.2.2"
+  }
+}
