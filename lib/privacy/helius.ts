@@ -310,8 +310,6 @@ export async function sendPrivately(
   const { l, s } = await unlock(p.owner, step);
   let recipient: ReturnType<Kit['address']>;
   try { recipient = l.kit.address(p.to); } catch { throw new PrivateError('That isn’t a valid Solana address.', 'validate'); }
-  const gas = await gasInfo();
-  if (!gas) throw new PrivateError('Private sending is paused right now. Your funds are safe in your private balance — try again later.', 'gas');
   step('Syncing your private balance…');
   await syncW(l, s);
   step('Proving privately… keep this tab open (up to a minute)');
@@ -321,11 +319,11 @@ export async function sendPrivately(
       client: s.client,
       wallet: s.wallet,
       keys: s.keys,
-      feePayer: l.kit.address(gas.address),
-      // No `owner`: that switches the SDK to the in-proof signature circuit (confidentialEddsa), which
-      // Helius has disabled on mainnet (program error 7083 CircuitFeatureDisabled). Without it the SDK
-      // uses the standard circuit and lists the owner as a transaction signer, so the wallet signs
-      // the transaction below, exactly like Add funds does. The gas wallet still pays the fee.
+      // The user's own wallet pays the network fee and signs, like Add funds. No `owner` option: that
+      // switches the SDK to the in-proof signature circuit (confidentialEddsa), which Helius has
+      // disabled on mainnet (program error 7083 CircuitFeatureDisabled). The standard circuit lists
+      // the owner as a transaction signer anyway, so a separate gas wallet would hide nothing.
+      feePayer: l.kit.address(p.owner),
       recipient,
       amount: BigInt(Math.floor(p.amount * 1e9)),
     });
@@ -358,18 +356,21 @@ export async function sendPrivately(
     throw new PrivateError('Your wallet couldn’t sign the private send. Your private balance is unchanged.', 'sign', e);
   }
   step('Sending privately…');
-  // Signed-in users only (stops gas-wallet drain by bots); the server verifies and forgets — nothing is logged.
-  const token = await callitWallet().token().catch(() => null);
-  const r = await fetch('/api/privacy/hgas', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
-    body: JSON.stringify({ tx: b64 }),
-  });
-  const j = (await r.json().catch(() => ({}))) as { tx?: string; error?: string; logs?: string[]; programErr?: unknown };
-  if (!r.ok || !j.tx) throw new PrivateError(j.error || 'The private send didn’t go through. Your private balance is unchanged.', 'relay', { status: r.status, programErr: j.programErr, logs: j.logs });
-  await confirm(s.client, j.tx, step);
+  let sig: string;
+  try {
+    sig = String(await s.client.solanaRpc
+      .sendTransaction(b64 as Parameters<Client['solanaRpc']['sendTransaction']>[0], { encoding: 'base64', preflightCommitment: 'confirmed', maxRetries: 3n })
+      .send());
+  } catch (e) {
+    const all = JSON.stringify((e as { context?: unknown })?.context ?? '') + ' ' + String((e as Error)?.message || '');
+    if (/insufficient (funds|lamports)|InsufficientFundsForRent|0x1\b/i.test(all)) {
+      throw new PrivateError('Your wallet needs about 0.003 SOL (outside the private balance) to pay the network fee. Add a little SOL, then send again. Your private balance is unchanged.', 'send', e);
+    }
+    throw new PrivateError('Solana rejected the private send. Your private balance is unchanged.', 'send', e);
+  }
+  await confirm(s.client, sig, step);
   s.wallet = new l.spr.Wallet({ identity: s.keys.address() }); // next balance read re-syncs clean
-  return { tx: j.tx };
+  return { tx: sig };
 }
 
 /** Shield, then send straight away (faster, but easier to match by timing). */
