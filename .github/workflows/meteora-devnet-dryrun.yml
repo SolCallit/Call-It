@@ -20,6 +20,7 @@ jobs:
       - run: node dbc.mjs
         env:
           RESUME_POOL: HKX3fA5f3xiYU1NPNhjUZdMY2r98P14nE8jTvjaJTu88
+          RESUME_MINT: 921JdiV3jSx2P6o3p1W7YfkZcBmsQ5ydQ6qe4t2nY2BM
       - uses: actions/cache/save@v4
         if: always() && hashFiles('scripts/meteora-dryrun/wallet/devnet.json') != ''
         continue-on-error: true

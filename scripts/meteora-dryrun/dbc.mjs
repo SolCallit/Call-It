@@ -104,7 +104,8 @@ console.log('   Curve complete ✓');
 } else {
   pool = RESUME;
   const st = await client.state.getPool(pool);
-  baseMint = { publicKey: new PublicKey((st.baseMint ?? st.account?.baseMint).toString()) };
+  console.log('   pool state fields:', Object.keys(st || {}).join(','));
+  baseMint = { publicKey: new PublicKey(process.env.RESUME_MINT) };
   console.log('Resuming completed pool', exa(pool.toBase58()), '| token', baseMint.publicKey.toBase58(), '| SOL in curve', sol(qr(st)));
   b1 = b0; b2 = b0;
 }
