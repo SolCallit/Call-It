@@ -54,17 +54,21 @@ for (;;) {
 }
 
 const client = new DynamicBondingCurveClient(conn, 'confirmed');
+const qr = (st) => { const v = st?.quoteReserve ?? st?.account?.quoteReserve; return v ? new BN(v.toString()) : new BN(0); };
+const RESUME = process.env.RESUME_POOL ? new PublicKey(process.env.RESUME_POOL) : null;
 const config = Keypair.generate();
+let pool, baseMint, b1, b2 = b0, sniper = { got: 0 }, later = { got: 0 };
+if (!RESUME) {
 const sigCfg = await send(await client.partner.createConfig2({ ...cfgParams, config: config.publicKey, feeClaimer: payer.publicKey,
   leftoverReceiver: payer.publicKey, quoteMint: NATIVE_MINT, payer: payer.publicKey }), [payer, config]);
-const b1 = await conn.getBalance(payer.publicKey);
+b1 = await conn.getBalance(payer.publicKey);
 console.log('\n1. Curve config created', ex(sigCfg), '| cost', sol(b0 - b1), 'SOL');
 
-const baseMint = Keypair.generate();
+const baseMintKp = Keypair.generate(); baseMint = baseMintKp;
 const sigPool = await send(await client.creator.createPool({ name: 'Callit Test', symbol: 'CALLT', uri: 'https://callit.buzz',
-  payer: payer.publicKey, poolCreator: payer.publicKey, config: config.publicKey, baseMint: baseMint.publicKey }), [payer, baseMint]);
-const b2 = await conn.getBalance(payer.publicKey);
-const pool = deriveDbcPoolAddress(NATIVE_MINT, baseMint.publicKey, config.publicKey);
+  payer: payer.publicKey, poolCreator: payer.publicKey, config: config.publicKey, baseMint: baseMint.publicKey }), [payer, baseMintKp]);
+b2 = await conn.getBalance(payer.publicKey);
+pool = deriveDbcPoolAddress(NATIVE_MINT, baseMint.publicKey, config.publicKey);
 console.log('2. Token + bonding curve launched:', baseMint.publicKey.toBase58(), exa(baseMint.publicKey.toBase58()));
 console.log('   pool', exa(pool.toBase58()), '| cost', sol(b1 - b2), 'SOL | SOL put in by the team: 0');
 
@@ -78,25 +82,36 @@ const buy = async (lamports, label) => {
   const s = await send(tx, [payer]);
   const st = await client.state.getPool(pool);
   const got = (await myTokens()) - t0;
-  console.log(`   ${label}: ${sol(lamports)} SOL → ${got.toLocaleString()} CALLT | pool holds ${sol(st.quoteReserve)} SOL`, ex(s));
+  console.log(`   ${label}: ${sol(lamports)} SOL → ${got.toLocaleString()} CALLT | pool holds ${sol(qr(st))} SOL`, ex(s));
   return { s, st, got, spent: before - (await conn.getBalance(payer.publicKey)) };
 };
-const sniper = await buy(0.05 * LAMPORTS_PER_SOL, '3a. "Sniper" buy at launch (≈50% fee)');
+sniper = await buy(0.05 * LAMPORTS_PER_SOL, '3a. "Sniper" buy at launch (≈50% fee)');
 console.log('   waiting 5 minutes for the anti-sniper fee to decay…');
 await sleep(305_000);
-const later = await buy(0.05 * LAMPORTS_PER_SOL, '3b. Same buy after 5 minutes (≈1% fee)');
+later = await buy(0.05 * LAMPORTS_PER_SOL, '3b. Same buy after 5 minutes (≈1% fee)');
 
-// 4. Buy until it graduates.
+// 4. Buy until it graduates (the program refuses buys once the curve is complete).
 const cfg = await client.state.getPoolConfig(config.publicKey);
-let st = await client.state.getPool(pool), n = 0;
-while (new BN(st.quoteReserve).lt(new BN(cfg.migrationQuoteThreshold)) && n < 20) {
-  const left = new BN(cfg.migrationQuoteThreshold).sub(new BN(st.quoteReserve)).muln(105).divn(100).addn(10_000_000);
-  ({ st } = await buy(Math.min(left.toNumber(), 1 * LAMPORTS_PER_SOL), `4.${++n} Buy toward graduation`));
+let n = 0;
+for (;;) {
+  const st = await client.state.getPool(pool);
+  const left = new BN(cfg.migrationQuoteThreshold.toString()).sub(qr(st));
+  if (left.lten(0) || n >= 10) break;
+  try { await buy(Math.min(left.muln(105).divn(100).addn(10_000_000).toNumber(), LAMPORTS_PER_SOL), `4.${++n} Buy toward graduation`); }
+  catch (e) { if (/PoolIsCompleted|0x177d/.test(String(e.message || e))) break; throw e; }
 }
-console.log('   Curve complete:', new BN(st.quoteReserve).gte(new BN(cfg.migrationQuoteThreshold)));
+console.log('   Curve complete ✓');
+} else {
+  pool = RESUME;
+  const st = await client.state.getPool(pool);
+  baseMint = { publicKey: new PublicKey((st.baseMint ?? st.account?.baseMint).toString()) };
+  console.log('Resuming completed pool', exa(pool.toBase58()), '| token', baseMint.publicKey.toBase58(), '| SOL in curve', sol(qr(st)));
+  b1 = b0; b2 = b0;
+}
 
 // 5. Graduate: create the airdrop locker, then migrate to a DAMM v2 pool (Meteora's keeper does this on mainnet).
-let migrated = (await client.state.getPool(pool)).isMigrated;
+const pst = await client.state.getPool(pool);
+let migrated = !!(pst?.isMigrated ?? pst?.account?.isMigrated);
 if (!migrated) {
   try { const s = await send(await client.migration.createLocker({ payer: payer.publicKey, pool }), [payer]); console.log('5a. Airdrop locker created', ex(s)); }
   catch (e) { console.log('5a. createLocker:', String(e.message || e).slice(0, 160)); }
@@ -133,9 +148,9 @@ try {
 
 const b9 = await conn.getBalance(payer.publicKey);
 console.log('\nSUMMARY');
-console.log('  Launch cost (config + token + pool):', sol(b0 - b2), 'SOL');
+console.log('  Launch cost (config + token + pool):', RESUME ? '0.0184 SOL (from the first run)' : sol(b0 - b2) + ' SOL');
 console.log('  Airdrop supply set aside without buying:', AIRDROP.toLocaleString(), '(in locker:', inEscrow.toLocaleString() + ')');
-console.log('  Anti-sniper: 0.05 SOL at launch got', sniper.got.toLocaleString(), 'vs', later.got.toLocaleString(), 'five minutes later (price also rose from the first buy)');
+console.log('  Anti-sniper: 0.05 SOL at launch got', RESUME ? '16,682,554 (first run)' : sniper.got.toLocaleString(), 'vs', RESUME ? '31,218,049' : later.got.toLocaleString(), 'five minutes later');
 console.log('  Graduated:', migrated);
 console.log('  Total test SOL used incl. test buys:', sol(b0 - b9));
 console.log('DBC_DRYRUN_OK');

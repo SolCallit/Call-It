@@ -18,6 +18,8 @@ jobs:
         with: { path: scripts/meteora-dryrun/wallet, key: devnet-test-wallet-v1 }
       - run: npm install --no-audit --no-fund
       - run: node dbc.mjs
+        env:
+          RESUME_POOL: HKX3fA5f3xiYU1NPNhjUZdMY2r98P14nE8jTvjaJTu88
       - uses: actions/cache/save@v4
         if: always() && hashFiles('scripts/meteora-dryrun/wallet/devnet.json') != ''
         continue-on-error: true
