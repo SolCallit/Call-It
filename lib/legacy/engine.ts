@@ -2749,14 +2749,14 @@ const pvMod=()=>import('@/lib/privacy/privacycash');
 const HXACC={};
 const hxOn=()=>HELIUS_PRIVATE_ON||(HELIUS_PRIVATE_BETA&&HXACC[S.addr]===true);
 const hxMod=()=>import('@/lib/privacy/helius');
-const pvRail=()=>pvOn()&&hxOn()?`<div class="seg pvrail" role="tablist" style="margin:0 0 12px"><button role="tab" aria-selected="${PV.rail==='hx'}" class="${PV.rail==='hx'?'on':''}" data-r="hx">Helius Rings</button><button role="tab" aria-selected="${PV.rail!=='hx'}" class="${PV.rail==='hx'?'':'on'}" data-r="pc">Privacy Cash</button></div>`:'';
+const pvRail=()=>pvOn()&&hxOn()?`<div class="seg pvrail" role="tablist" style="margin:0 0 12px"><button role="tab" aria-selected="${PV.rail!=='hx'}" class="${PV.rail==='hx'?'':'on'}" data-r="pc">Privacy Cash</button><button role="tab" aria-selected="${PV.rail==='hx'}" class="${PV.rail==='hx'?'on':''}" data-r="hx">Helius Rings</button></div>`:'';
 const pvRailWire=m=>m.querySelectorAll('.pvrail button').forEach(b=>b.onclick=()=>{if(b.dataset.r!==PV.rail){PV.rail=b.dataset.r;pvAny(m)}});
-function pvAny(m){if(!PV.rail)PV.rail=hxOn()?'hx':'pc';if(PV.rail==='hx'&&!hxOn())PV.rail='pc';if(PV.rail==='pc'&&!pvOn()&&hxOn())PV.rail='hx';return PV.rail==='hx'?pvLoadH(m):pvLoad(m)}
+function pvAny(m){/* Privacy Cash is the default: its relayer submits the withdrawal, so the sender's wallet isn't on it. */if(!PV.rail)PV.rail=pvOn()?'pc':'hx';if(PV.rail==='hx'&&!hxOn())PV.rail='pc';if(PV.rail==='pc'&&!pvOn()&&hxOn())PV.rail='hx';return PV.rail==='hx'?pvLoadH(m):pvLoad(m)}
 const pvSeg=on=>{pvCheck();if(!pvOn()&&!hxOn())return `<div class="seg pvseg soon"><button class="on">Standard</button><button data-act="pvsoon" aria-disabled="true">${ic('lock',14)} Private <span class="pvsoonb">Coming soon</span></button></div>`;return `<div class="seg pvseg" role="tablist"><button class="${on?'':'on'}" role="tab" aria-selected="${!on}" data-act="withdraw">Standard</button><button class="${on?'on':''}" role="tab" aria-selected="${!!on}" data-act="pwithdraw">${ic('lock',14)} Private</button></div>`};
 const PV={mode:null,then:'keep',priv:null,rail:null};
 function pwithdrawModal(){if(!S.connected)return connectModal(()=>pwithdrawModal());if(!pvOn()&&!hxOn())return withdrawModal();
  if(!REALW())return toast('Sign in with your wallet to withdraw privately.');
- modal('Withdraw privately','Step 1: add funds to your private balance. Step 2: send from it to any address. The receiver never sees your Callit wallet.',
+ modal('Withdraw privately','Step 1: add funds to your private balance. Step 2: send from it to any address.',
  `${pvSeg(1)}<div id="pvbody"><div class="empty" style="padding:22px 8px"><i class="spin"></i><p>Loading…</p></div></div>`,m=>pvAny(m))}
 function pvLoad(m){pvMod().then(mod=>Promise.all([mod.walletBalances(S.addr),mod.feeInfo(),mod.isUnlocked(S.addr)?mod.privateBalances(S.addr).catch(()=>null):Promise.resolve(PV.priv),mod.callitFee()]).then(([wb,fee,priv,cf])=>{if(!m.isConnected)return;
  PV.priv=priv;const toks=PRIVATE_TOKENS;const pb=sym=>priv&&priv[sym]?priv[sym].ui:0;const anyPriv=toks.some(t=>pb(t.sym)>0);
@@ -2781,7 +2781,7 @@ function pvLoad(m){pvMod().then(mod=>Promise.all([mod.walletBalances(S.addr),mod
  <div class="err" id="pverr"></div><button class="btn primary block" id="pvgo">${ic('send',16)} Send privately</button>`;
  $('#pvbody',m).innerHTML=`${pvRail()}${balCard}<div class="seg pvmode"><button data-m="shield" class="${PV.mode==='shield'?'on':''}">1. Add funds</button><button data-m="send" class="${PV.mode==='send'?'on':''}">2. Send privately</button></div>
   <div id="pvform">${PV.mode==='shield'?shieldForm:sendForm}</div>
-  <p class="hint pvfoot">Powered by Privacy Cash. Your private balance also shows on privacycash.org with this same wallet.</p>`;
+  <p class="hint pvfoot">Sends go out through Privacy Cash's relayer, so the receiver never sees your Callit wallet. Powered by Privacy Cash. Your private balance also shows on privacycash.org with this same wallet.</p>`;
  skin(m);pvRailWire(m);
  const scan=(btn,label,full)=>{btn.disabled=true;mod.privateBalances(S.addr,msg=>{if(btn.isConnected)btn.textContent=msg},full).then(p=>{PV.priv=p;if(m.isConnected)pvLoad(m)}).catch(e=>{if(btn.isConnected){btn.disabled=false;btn.textContent=label}toast(isUserCancel(e)?'You cancelled the signature.':e&&e.name==='TxError'?e.message:friendlyError(e))})};
  const un=$('#pvunlock',m);if(un)un.onclick=()=>{un.textContent='Approve in your wallet…';scan(un,'Show private balance',false)};
@@ -2834,7 +2834,7 @@ function pvLoadH(m){hxMod().then(mod=>Promise.all([mod.walletSol(S.addr),mod.isU
  <div class="err" id="hxerr"></div><button class="btn primary block" id="hxgo" ${gas?'':'disabled'}>${ic('send',16)} Send privately</button>`;
  $('#pvbody',m).innerHTML=`${pvRail()}${balCard}<div class="seg pvmode"><button data-m="shield" class="${HX.mode==='shield'?'on':''}">1. Add funds</button><button data-m="send" class="${HX.mode==='send'?'on':''}">2. Send privately</button></div>
   <div id="pvform">${HX.mode==='shield'?shieldForm:sendForm}</div>
-  <p class="hint pvfoot">Powered by Helius Privacy Rings (beta). SOL only for now. Your private balance is recoverable with this same wallet in any Privacy Rings app.</p>`;
+  <p class="hint pvfoot">${mod.SPONSORED_SEND?'':'Helius Rings hides your balance. Sends are signed by your wallet, so Solscan shows your wallet, the receiver and the amount. To hide who sent it, use Privacy Cash. '}Powered by Helius Privacy Rings (beta). SOL only for now. Your private balance is recoverable with this same wallet in any Privacy Rings app.</p>`;
  skin(m);pvRailWire(m);
  const un=$('#hxunlock',m);if(un)un.onclick=()=>{un.disabled=true;mod.privateBalance(S.addr,msg=>{if(un.isConnected)un.textContent=msg}).then(p=>{HX.priv=p;if(m.isConnected)pvLoadH(m)}).catch(e2=>{if(un.isConnected){un.disabled=false;un.textContent='Show private balance'}if(!isUserCancel(e2)&&!(e2&&e2.stage==='unlock'))mod.reportPrivateError(e2,S.addr);toast(isUserCancel(e2)?'You cancelled the signature.':e2&&e2.name==='TxError'?e2.message:friendlyError(e2))})};
  m.querySelectorAll('.pvmode button').forEach(b=>b.onclick=()=>{HX.mode=b.dataset.m;pvLoadH(m)});
