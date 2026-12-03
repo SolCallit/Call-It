@@ -2836,7 +2836,7 @@ function pvLoadH(m){hxMod().then(mod=>Promise.all([mod.walletSol(S.addr),mod.isU
   <div id="pvform">${HX.mode==='shield'?shieldForm:sendForm}</div>
   <p class="hint pvfoot">Powered by Helius Privacy Rings (beta). SOL only for now. Your private balance is recoverable with this same wallet in any Privacy Rings app.</p>`;
  skin(m);pvRailWire(m);
- const un=$('#hxunlock',m);if(un)un.onclick=()=>{un.disabled=true;mod.privateBalance(S.addr,msg=>{if(un.isConnected)un.textContent=msg}).then(p=>{HX.priv=p;if(m.isConnected)pvLoadH(m)}).catch(e2=>{if(un.isConnected){un.disabled=false;un.textContent='Show private balance'}toast(isUserCancel(e2)?'You cancelled the signature.':e2&&e2.name==='TxError'?e2.message:friendlyError(e2))})};
+ const un=$('#hxunlock',m);if(un)un.onclick=()=>{un.disabled=true;mod.privateBalance(S.addr,msg=>{if(un.isConnected)un.textContent=msg}).then(p=>{HX.priv=p;if(m.isConnected)pvLoadH(m)}).catch(e2=>{if(un.isConnected){un.disabled=false;un.textContent='Show private balance'}if(!isUserCancel(e2)&&!(e2&&e2.stage==='unlock'))mod.reportPrivateError(e2,S.addr);toast(isUserCancel(e2)?'You cancelled the signature.':e2&&e2.name==='TxError'?e2.message:friendlyError(e2))})};
  m.querySelectorAll('.pvmode button').forEach(b=>b.onclick=()=>{HX.mode=b.dataset.m;pvLoadH(m)});
  const e=$('#hxerr',m);
  if(HX.mode==='shield'){
