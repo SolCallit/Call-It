@@ -313,8 +313,8 @@ export async function sendPrivately(
     headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
     body: JSON.stringify({ tx: b64 }),
   });
-  const j = (await r.json().catch(() => ({}))) as { tx?: string; error?: string };
-  if (!r.ok || !j.tx) throw new PrivateError(j.error || 'The private send didn’t go through. Your private balance is unchanged.', 'relay');
+  const j = (await r.json().catch(() => ({}))) as { tx?: string; error?: string; logs?: string[]; programErr?: unknown };
+  if (!r.ok || !j.tx) throw new PrivateError(j.error || 'The private send didn’t go through. Your private balance is unchanged.', 'relay', { status: r.status, programErr: j.programErr, logs: j.logs });
   await confirm(s.client, j.tx, step);
   s.wallet = new l.spr.Wallet({ identity: s.keys.address() }); // next balance read re-syncs clean
   return { tx: j.tx };
@@ -345,4 +345,30 @@ export async function shieldAndSend(
 /** Forget the private balance key (sign-out or wallet switch). */
 export function resetPrivate() {
   SESSION = null;
+}
+
+/**
+ * Sends a failed private action to the admin error log (tx_errors, action 'private').
+ * Every Solana address is scrubbed from the text, so the recipient is never recorded;
+ * the owner wallet is kept only so the failure can be matched to the user who hit it.
+ */
+export function reportPrivateError(e: unknown, owner?: string) {
+  const scrub = (v: unknown) => String(v ?? '').replace(/[1-9A-HJ-NP-Za-km-z]{32,88}/g, '…').slice(0, 400);
+  const pe = e as { message?: string; stage?: string; raw?: unknown; name?: string };
+  const chain: string[] = [];
+  let c: unknown = pe?.raw ?? e;
+  for (let i = 0; i < 6 && c; i++) {
+    const o = c as { message?: string; name?: string; context?: unknown; cause?: unknown };
+    chain.push(scrub(`${o?.name || ''} ${o?.message || (typeof c === 'object' ? JSON.stringify(c) : c)}${o?.context ? ' ' + JSON.stringify(o.context) : ''}`));
+    c = o?.cause;
+  }
+  const relay = pe?.raw as { programErr?: unknown; logs?: string[] } | undefined;
+  Promise.resolve().then(() => callitWallet().token()).then((token) => fetch('/api/wallet/errors', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify({
+      action: 'private', wallet: owner, stage: pe?.stage || 'unknown', message: scrub(pe?.message || e),
+      raw: { chain, programErr: relay?.programErr ?? null, logs: (relay?.logs || []).map(scrub) },
+    }),
+  })).catch(() => {});
 }

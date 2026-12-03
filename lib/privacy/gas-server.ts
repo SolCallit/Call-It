@@ -173,10 +173,13 @@ export async function relayWithdrawal(txB64: string): Promise<NextResponse> {
     const j = (await r.json().catch(() => null)) as { result?: string; error?: { message?: string; data?: { logs?: string[]; err?: unknown } } } | null;
     if (!j?.result) {
       // Keep the program's own error lines (addresses scrubbed: who sends where is never logged) so failures can be diagnosed.
-      const logs = (j?.error?.data?.logs || []).filter((l) => /error|fail|insufficient|invalid|exceed|panick|rent/i.test(l))
-        .map((l) => l.replace(/[1-9A-HJ-NP-Za-km-z]{32,44}/g, '…').slice(0, 200)).slice(-8);
+      const logs = (j?.error?.data?.logs || [])
+        .map((l) => l.replace(/[1-9A-HJ-NP-Za-km-z]{32,44}/g, '…').slice(0, 200)).slice(-14);
       console.warn('[privacy/hgas] rejected', (j?.error?.message || '').replace(/[1-9A-HJ-NP-Za-km-z]{32,44}/g, '…').slice(0, 200), JSON.stringify(j?.error?.data?.err ?? null).slice(0, 200), logs);
-      return err(j?.error?.message || 'Solana rejected the transaction. Your private balance is unchanged.', 502);
+      return NextResponse.json({
+        error: j?.error?.message || 'Solana rejected the transaction. Your private balance is unchanged.',
+        programErr: j?.error?.data?.err ?? null, logs,
+      }, { status: 502 });
     }
     return NextResponse.json({ tx: j.result }, { headers: { 'cache-control': 'no-store' } });
   } catch {

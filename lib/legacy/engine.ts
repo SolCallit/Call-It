@@ -710,7 +710,7 @@ function realTx(desc,run,done,link){const el=$('#txt');let sig='';const url=link
   $('#txx').onclick=()=>el.classList.remove('show');const r=$('#txretry');if(r)r.onclick=()=>realTx(desc,run,done,link)};
  clearTimeout(el._h);draw('wait','Preparing…');
  run(m=>draw('wait',m)).then(s=>{sig=s||'';draw('ok',sig?`Confirmed · ${sig.slice(0,4)}…${sig.slice(-4)}`:'Done');el._h=setTimeout(()=>el.classList.remove('show'),9000);done&&done(true);loadBalances();setTimeout(loadBalances,5000)})
-  .catch(e=>{const m=e&&e.name==='TxError'?e.message:friendlyError(e);if(!isUserCancel(e)&&!/privately|private balance/i.test(desc))reportTxError(/^withdraw/i.test(desc)?'withdraw':'swap',e,S.addr);draw('bad',isUserCancel(e)?'You cancelled it. Nothing was sent.':m);done&&done(false)})}
+  .catch(e=>{const m=e&&e.name==='TxError'?e.message:friendlyError(e);if(!isUserCancel(e)){if(/privately|private balance/i.test(desc))import('@/lib/privacy/helius').then(m=>m.reportPrivateError(e,S.addr)).catch(()=>{});else reportTxError(/^withdraw/i.test(desc)?'withdraw':'swap',e,S.addr)}draw('bad',isUserCancel(e)?'You cancelled it. Nothing was sent.':m);done&&done(false)})}
 /* Swap settings, saved on this device. Speed = priority fee cap; front-running protection = Jito tip. */
 const SPEED={auto:0,fast:1e5,turbo:1e6,ultra:5e6};
 const SWS=(()=>{const d={slip:0,speed:'auto',mev:false,tip:'0.001'};try{return {...d,...JSON.parse(localStorage.getItem('callit.swapset')||'{}')}}catch(_){return d}})();if(SWS.slip)S.slip=SWS.slip;
@@ -1903,7 +1903,7 @@ function bugModal(kind){kind=['bug','security','idea'].includes(kind)?kind:'bug'
     .then(()=>{closeModal();toast(kind==='idea'?'Thanks! Idea sent':'Thanks! Report sent to the team')})
     .catch(e=>{bt.disabled=false;bt.textContent='Send';er.textContent=e.message||'Couldn’t send. Try again.'})}})}
 /* Wallet options sheet (the ⋮ beside LIVE): keys and wallet settings live here, not on the main card. */
-function walletMenu(){if(!S.connected)return connectModal();const W=window.CallitWallet,emb=(W&&W.embedded)||[],mine=S.addr&&emb.includes(S.addr);
+function walletMenu(){if(!S.connected)return connectModal(()=>walletMenu());const W=window.CallitWallet,emb=(W&&W.embedded)||[],mine=S.addr&&emb.includes(S.addr);
  const head=`<div class="ashead"><span class="asic">${ic('wallet',19)}</span><span class="grow"><b>Your wallet</b><small class="num">${short(S.addr)}</small></span></div>`;
  aSheet('Wallet options',head,`<div class="asgroup">${arow(`data-act="copy" data-v="${esc(S.addr)}"`,'copy','Copy address','Receive SOL, USDC or any Solana token')}${arow(`data-act="wmgo" data-f="https://solscan.io/account/${esc(S.addr)}"`,'search','View on Solscan','Every transaction, on-chain')}</div>
   <div class="asgroup">${arow('data-act="swapset"','gear','Swap settings','Slippage, speed and front-running protection')}${arow('data-act="wmgo" data-f="#/alerts"','bell','Alerts','Price alerts and wallets you track')}${arow('data-act="wmgo" data-f="#/settings"','settings','Wallet & app settings','Default buy, hide balances, theme')}</div>
@@ -2180,7 +2180,7 @@ function vAssistant(){if(!siOpen()){siLoad();return `<div class="pad"><div class
  <p class="hint astnote">SI never trades without your approval.${AST.msgs.length?` <button class="linkbtn" data-act="astnew">New chat</button>`:''}</p></div></div>`}
 function drawAst(){const l=$('#astlog');if(!l)return;l.innerHTML=astLog();const bar=$('.astbar');if(bar){const e=bar.querySelector('.asterr');if(e)e.remove();if(AST.err)bar.insertAdjacentHTML('afterbegin',`<p class="asterr">${esc(AST.err)}</p>`)}
  requestAnimationFrame(()=>{const v=l.lastElementChild;v&&v.scrollIntoView({block:'end',behavior:'smooth'})})}
-async function astSend(text){const q=String(text||'').trim();if(!q||AST.busy)return;if(!S.connected)return connectModal();
+async function astSend(text){const q=String(text||'').trim();if(!q||AST.busy)return;if(!S.connected)return connectModal(()=>astSend(q));
  AST.err='';AST.msgs.push({role:'user',content:q});AST.busy=true;const i=$('#astin');if(i){i.value='';i.style.height=''}drawAst();
  try{const j=await API('/api/assistant',{body:{messages:AST.msgs.map(({role,content})=>({role,content}))}});
   const toks=(j.tokens||[]).map(x=>{const o=regLive(x);return o&&o.key}).filter(Boolean);
@@ -2306,7 +2306,7 @@ function viewMotion(r,p,html){const vk=r+'/'+(p||'')+'/'+(r==='home'?S.tab+'/'+S
  if(first||html.includes('class="lfx'))return;
  const cls=r===was?'v-fade':(a>=0&&b>=0?(b>a?'v-left':'v-right'):'v-in'),v=$('#view');if(!v)return;
  v.classList.remove('v-fade','v-left','v-right','v-in');void v.offsetWidth;v.classList.add(cls);clearTimeout(VKT);VKT=setTimeout(()=>v.classList.remove(cls),340)}
-function render(){if(isPhone())document.body.classList.add('collapsed');const [,r0='home',p]=location.hash.split('/');
+function render(){if(isPhone())document.body.classList.add('collapsed');if(S.tourLater&&(location.hash||'#/home').split('/')[1]==='home'&&!document.querySelector('#modal .modal')){S.tourLater=false;maybeOnboard()}const [,r0='home',p]=location.hash.split('/');
  routeTabs(r0||'home',p);const r=canonRoute(r0||'home',p);let html;
  if(r==='token'&&p&&!T[p]&&LIVEMAP[p]){location.replace('#/token/'+LIVEMAP[p]);return}
  if(r==='community'){location.replace(/^[0-9a-f-]{36}$/i.test(p||'')?'#/messages/c-'+p:'#/home');return}
@@ -2364,7 +2364,10 @@ function realLogin(via,opts,next){pendingNext=next||null;closeModal();if(window.
 const AUTH_WAYS=[['Email','<span class="aic aic-mail"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg></span>'],
  ['Google',()=>`<span class="aic aic-g">${G_ICON}</span>`],['X',()=>`<span class="aic aic-x">${ic('xlogo',16)}</span>`]];
 const AUTH_WALLETS=[['Phantom','/brands/phantom.svg'],['Solflare','/brands/solflare.svg'],['Backpack','/brands/backpack.png']];
-function connectModal(next,mode){modal(mode==='up'?'Create your Callit account':mode==='in'?'Welcome back':'Sign in to Callit',mode==='up'?'Pick a way in. We create a Solana wallet for you, and you own the keys.':mode==='in'?'Sign in the same way you signed up.':'New here? We create a Solana wallet for you. You own the keys.',
+let ACTX=null;/* last data-act click while signed out, so sign-in can bring the user back to it */
+function actResume(){const c=ACTX;if(!c||Date.now()-c.t>3000||/^(connect|signjoin|lsign|lwallet|close)$/.test(c.a))return null;
+ return()=>{let n=0;const tryIt=()=>{const el=[...document.querySelectorAll('[data-act]')].find(x=>x.dataset.act===c.a&&Object.keys(c.ds).every(q=>x.dataset[q]===c.ds[q]));if(el)el.click();else if(++n<8)setTimeout(tryIt,400)};setTimeout(tryIt,500)}}
+function connectModal(next,mode){if(next===undefined)next=actResume();modal(mode==='up'?'Create your Callit account':mode==='in'?'Welcome back':'Sign in to Callit',mode==='up'?'Pick a way in. We create a Solana wallet for you, and you own the keys.':mode==='in'?'Sign in the same way you signed up.':'New here? We create a Solana wallet for you. You own the keys.',
  `<div class="authways">${AUTH_WAYS.map(([l,i])=>`<button class="opt aopt" data-connect="${l}">${typeof i==='function'?i():i}<span class="grow">Continue with ${l}</span>${ic('chev',16)}</button>`).join('')}</div>
  <div class="divider">or use your own wallet</div>
  <div class="authwallets">${AUTH_WALLETS.map(([w,src])=>`<button class="awal" data-connect="${w}"><img src="${src}" alt="" width="40" height="40" decoding="async"><span>${w}</span></button>`).join('')}</div>
@@ -2500,7 +2503,7 @@ let BELLS=new Set();
 const UB={};
 function ubellBtn(h){if(UB[h]===undefined&&SYNC()){UB[h]=null;API('/api/alerts/user?handle='+encodeURIComponent(h)).then(j=>{UB[h]=j.level||null}).catch(()=>{}).finally(()=>{const el=document.querySelector(`[data-act="ubell"][data-h="${CSS.escape(h)}"]`);if(el)el.outerHTML=ubellBtn(h)})}
  const on=!!UB[h];return `<button class="ib bellb ${on?'on':''}" data-act="ubell" data-h="${esc(h)}" aria-label="${on?'Notifications on':'Turn on notifications'} for @${esc(h)}" title="${on?(UB[h]==='calls'?'Calls only':'All activity'):'Notify me'}">${ic('bell',18)}${on?'<i class="bdot"></i>':''}</button>`}
-function ubellModal(h){if(!S.connected)return connectModal();const cur=UB[h]||'off';
+function ubellModal(h){if(!S.connected)return connectModal(()=>ubellModal(h));const cur=UB[h]||'off';
  const opt=(k,l,d)=>`<button class="ubopt ${cur===k?'on':''}" data-ub="${k}"><span class="grow"><b>${l}</b><span class="hint">${d}</span></span><span class="ubrad" aria-hidden="true"></span></button>`;
  modal(`Notifications from @${esc(h)}`,'Pop-ups on your phone, even when Callit is closed.',`<div class="ubopts">${opt('all','All activity','Every call, buy, sell and post')}${opt('calls','Calls only','New calls and when their calls hit 2x, 5x, 10x')}${opt('off','Off','Nothing, but you still follow them')}</div>`,
   m=>m.addEventListener('click',e=>{const o=e.target.closest('[data-ub]');if(!o)return;const lv=o.dataset.ub;m.querySelectorAll('[data-ub]').forEach(x=>x.disabled=true);
@@ -2858,18 +2861,25 @@ function pvLoadH(m){hxMod().then(mod=>Promise.all([mod.walletSol(S.addr),mod.isU
    realTx(`Send ${fmtAmt(a)} SOL privately`,step=>mod.sendPrivately({owner:S.addr,amount:a,to},step).then(r=>{S.activity.unshift({k:'Sent privately',d:`${fmtAmt(a)} SOL`,t:'Just now'});HX.priv=null;return r.tx}))};
  }})).catch(err=>{if(!m.isConnected)return;$('#pvbody',m).innerHTML=`${pvRail()}<div class="empty" style="padding:18px 8px"><b>Private withdraw is unavailable right now</b><p>${esc(isUserCancel(err)?'You cancelled the signature.':friendlyError(err))}</p><button class="btn block" data-act="pwithdraw">Try again</button></div>`;pvRailWire(m)})}
 
-function depositModal(){if(!S.connected)return connectModal(()=>depositModal());const ok=isMintStr(S.addr);
- modal('Deposit','Send SOL, USDC or any Solana token to your Callit wallet. Only use the Solana network.',ok?`<div style="text-align:center">${qrSvg(S.addr)}<p class="num" style="overflow-wrap:anywhere;font-size:13px;margin:12px 0">${esc(S.addr)}</p><button class="btn primary block" data-act="copy" data-v="${esc(S.addr)}">Copy address</button><p class="hint" style="margin:12px 0 0">Funds show up here automatically within a few seconds of landing.</p></div>`
-  :`<div class="empty" style="padding:18px 8px"><b>Your wallet is still being set up</b><p>Give it a few seconds, then try again.</p></div>`)}
+function depositModal(back){if(!S.connected)return connectModal(()=>depositModal(back));const ok=isMintStr(S.addr);
+ modal('Deposit','Send SOL, USDC or any Solana token to your Callit wallet. Only use the Solana network.',ok?`<div style="text-align:center">${qrSvg(S.addr)}<p class="num" style="overflow-wrap:anywhere;font-size:13px;margin:12px 0">${esc(S.addr)}</p><button class="btn primary block" data-act="copy" data-v="${esc(S.addr)}">Copy address</button><p class="hint" style="margin:12px 0 0">Funds show up here automatically within a few seconds of landing.</p>${back?`<button class="btn block" id="dback" style="margin-top:10px">${esc(back.label)}</button>`:''}</div>`
+  :`<div class="empty" style="padding:18px 8px"><b>Your wallet is still being set up</b><p>Give it a few seconds, then try again.</p></div>`,
+  m=>{const b=back&&$('#dback',m);if(b)b.onclick=()=>{closeModal();back.go()}})}
 
 /* ---------- quick buy from a call ---------- */
-function quickBuy(sym,cid,startSide){if(!S.connected)return connectModal();const t=T[sym],k=postBy(cid),SY=t.sym;let side=startSide==='sell'?'sell':'buy',sol='0.25',pct='',amt='';
+function quickBuy(sym,cid,startSide){if(!S.connected)return connectModal(()=>quickBuy(sym,cid,startSide));const t=T[sym];if(!t)return;const k=postBy(cid),SY=t.sym;let side=startSide==='sell'?'sell':'buy',sol='0.25',pct='',amt='';
+ /* Buying needs ~0.004 SOL left for the token account and network fees. Check it here, in the sheet, so the amount is never lost. */
+ const QRES=0.004,known=()=>REALW()&&!!S.balAt,room=()=>Math.max(0,(S.bal.SOL||0)-(REALW()?QRES:0)),fl4=v=>String(Math.floor(v*1e4)/1e4);
+ if(known()&&room()<.25)sol=room()>=.001?fl4(room()):'';
+ const toDeposit=()=>{closeModal();depositModal({label:`Back to buy $${SY}`,go:()=>quickBuy(sym,cid,'buy')})};
  const held=()=>S.bal[sym]||0;
  const draw=m=>{const h=held();
   const head=`<div class="qhead">${tokav(sym)}<div class="grow"><b>${esc(t.name)}</b><div class="hint num">$${esc(SY)} · ${fmtUsd(mcap(t))} MC · <span class="${t.chg>=0?'up':'down'}">${fmtPct(t.chg)}</span></div></div></div>
   <div class="bstabs" role="tablist" style="margin-top:14px"><button role="tab" data-side="buy" aria-selected="${side==='buy'}" class="${side==='buy'?'on buy':''}">Buy</button><button role="tab" data-side="sell" aria-selected="${side==='sell'}" class="${side==='sell'?'on sell':''}">Sell${h?` <span class="num">${fmtAmt(h)}</span>`:''}</button></div>`;
   let body;
-  if(side==='buy'){const a=parseFloat(sol)||0,usdV=a*T.SOL.price,got=usdV*.995/t.price;
+  if(side==='buy'&&known()&&room()<.001){
+   body=`<div class="empty" style="padding:22px 8px"><b>Add SOL to buy $${esc(SY)}</b><p>Your wallet has ${fmtAmt(S.bal.SOL||0)} SOL. Deposit a little (0.02 SOL covers a small buy and fees), then come straight back here.</p><button class="btn primary" id="qdep">Deposit SOL</button></div>`;
+  }else if(side==='buy'){const a=parseFloat(sol)||0,usdV=a*T.SOL.price,got=usdV*.995/t.price;
    body=`<div class="buybox"><div class="top"><b>Amount</b><span class="hint num" style="white-space:nowrap">Balance ${fmtAmt(S.bal.SOL)} SOL</span></div>
    <div class="presets">${buyPresets().map(v=>`<button type="button" data-sol="${v}" class="${sol===v?'on':''}">${v} SOL</button>`).join('')}</div>
    <label class="solin"><input id="qin" class="num" inputmode="decimal" value="${esc(sol)}" aria-label="SOL to spend"><button type="button" class="mx" id="qmax">Max</button><span class="muted">SOL</span></label>
@@ -2889,10 +2899,11 @@ function quickBuy(sym,cid,startSide){if(!S.connected)return connectModal();const
   const si=$('#qin',m);if(si)si.addEventListener('input',()=>{const v=si.value.replace(/[^0-9.]/g,'');if(side==='buy')sol=v;else{amt=v;pct=''}const pos=si.selectionStart;draw(m);const n=$('#qin',m);n.focus();try{n.setSelectionRange(pos,pos)}catch(_){}});
   m.querySelectorAll('[data-sol]').forEach(x=>x.onclick=()=>{sol=x.dataset.sol;draw(m)});
   m.querySelectorAll('[data-pct]').forEach(x=>x.onclick=()=>{pct=x.dataset.pct;amt=pct==='100'?String(h):floor6(h*pct/100);draw(m)});
-  const mx=$('#qmax',m);if(mx)mx.onclick=e=>{e.preventDefault();if(side==='buy')sol=maxOf('SOL');else{pct='100';amt=String(h)}draw(m)};
+  const mx=$('#qmax',m);if(mx)mx.onclick=e=>{e.preventDefault();if(side==='buy')sol=known()?fl4(room()):maxOf('SOL');else{pct='100';amt=String(h)}draw(m)};
+  const dq=$('#qdep',m);if(dq)dq.onclick=toDeposit;
   const go=$('#qgo',m);if(!go)return;
   go.onclick=()=>{if(side==='buy'){const a=parseFloat(sol)||0,got=a*T.SOL.price*.995/t.price;
-    if(a>(S.bal.SOL||0)){$('#qerr',m).textContent=`You only have ${fmtAmt(S.bal.SOL||0)} SOL.`;return}
+    if(a>room()){const e=$('#qerr',m),r=room();e.innerHTML=`${r>=.001?`You can spend up to ${fl4(r)} SOL (about 0.004 stays back for network fees).`:`You only have ${fmtAmt(S.bal.SOL||0)} SOL.`} <button type="button" class="linkbtn" id="qdep2">Deposit SOL</button>`;$('#qdep2',m).onclick=toDeposit;return}
     if(REALW()){closeModal();return realSwap('SOL',sym,a,`Buy $${SY} with ${fmtAmt(a)} SOL`,null,{callRef:k&&k.c!==S.me?k.id:null})}
     closeModal();txRun(`Buy ${fmtAmt(got)} $${esc(SY)}`,()=>{S.bal.SOL-=a;S.bal[sym]=(S.bal[sym]||0)+got;S.activity.unshift({k:'Bought',d:`${fmtAmt(got)} ${SY} for ${a} SOL${k?` from ${k.c}'s call`:''}`,t:'Just now'});render()})}
    else{const a=pct==='100'?h:Math.min(parseFloat(amt)||0,h),got=a*t.price*.995/T.SOL.price;
@@ -4304,7 +4315,7 @@ window.callitApplySession=(p,o={})=>{
  const om=document.querySelector('#modal .modal'),lab=om&&om.getAttribute('aria-label')||'';
  if(om&&/^(Sign in to Callit|Welcome back|Create your Callit account)$/.test(lab))closeModal();
  render();loadBalances();if(realAuth()){loadMe();loadPosts()}if(GATE.for!==S.me)accessCheck();
- if(first&&!o.restore){toast(o.isNew?'Welcome to Callit. Your wallet is ready':'Signed in');const n=pendingNext;pendingNext=null;if(n)n();else if(o.isNew)maybeOnboard()}};
+ if(first&&!o.restore){toast(o.isNew?'Welcome to Callit. Your wallet is ready':'Signed in');const n=pendingNext;pendingNext=null;if(n){n();if(o.isNew)S.tourLater=true}else if(o.isNew)maybeOnboard()}};
 window.callitAuthChanged=()=>syncLanding();
 window.callitWalletChanged=()=>{if(REALW())loadBalances()};
 /* Cold start: reopen straight into the last account while Privy wakes up in the background.
@@ -4329,7 +4340,7 @@ const currentRoute=()=>{const [,r='home',p]=location.hash.split('/');return cano
 document.addEventListener('click',e=>{
  const nl=e.target.closest('.nav a');if(nl&&nl.getAttribute('href')===('#/'+currentRoute())&&!location.hash.split('/')[2]){e.preventDefault();scrollTo({top:0,behavior:'smooth'});return}
  const row=e.target.closest('[data-go]');if(row&&!e.target.closest('button,a,input,textarea,label,.media')){location.hash=row.dataset.go;return}
- const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
+ const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;if(!S.connected)ACTX={a,ds:{...b.dataset},t:Date.now()};
  if(b.tagName==='BUTTON'&&b.closest('a'))e.preventDefault();
  if(a==='close'){if(e.target.closest('.wstar')){const w=e.target.closest('.wstar');e.preventDefault();const t=w.dataset.t,on=!S.watch.has(t);on?S.watch.add(t):S.watch.delete(t);bg('/api/social',{action:'watch',key:t,on});w.classList.toggle('on',on);w.innerHTML=ic('star',17,on);toast(on?`$${symOf(t)} added to your watchlist`:`$${symOf(t)} removed from your watchlist`);return}
   if(e.target===b||b.tagName!=='DIV'){closeModal()}return}
