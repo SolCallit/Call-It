@@ -2716,14 +2716,38 @@ function settingsModal(){const th=document.documentElement.dataset.theme||'syste
 function withdrawModal(){if(!S.connected)return connectModal(()=>withdrawModal());const real=REALW();
  const held=Object.keys(S.bal).filter(k=>S.bal[k]>0&&T[k]).sort((a,b)=>usd(b,S.bal[b])-usd(a,S.bal[a]));
  if(!held.length)return modal('Withdraw','',`${pvSeg(0)}<div class="empty" style="padding:18px 8px"><b>Nothing to withdraw yet</b><p>Deposit SOL or a Solana token first.</p><button class="btn primary" data-act="deposit">Deposit</button></div>`);
- modal('Withdraw','Send from your Callit wallet to any Solana address, like Phantom or an exchange.',
- `${pvSeg(0)}<div class="field"><label for="st">Token</label><select id="st" class="input">${held.map(k=>`<option value="${esc(k)}">${esc(symOf(k))} (${fmtAmt(S.bal[k])})</option>`).join('')}</select></div>
- <div class="field"><label for="sa">To address</label><input id="sa" class="input" placeholder="Solana address" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
- <div class="field"><label for="sv">Amount</label><div style="display:flex;gap:8px"><input id="sv" class="input num" inputmode="decimal" placeholder="0"><button class="mx lg" id="smax">Max</button></div></div>
- <p class="hint" style="margin:-4px 0 10px">Only send to a Solana address. If it's an exchange, make sure it accepts this token on Solana. Transfers can't be reversed.</p>
- <div class="err" id="serr"></div><button class="btn primary block" id="sgo">Withdraw</button>`,
- m=>{$('#smax',m).onclick=()=>{$('#sv',m).value=maxOf($('#st',m).value,SEND_RESERVE)};
-  $('#sgo',m).onclick=()=>{const k=$('#st',m).value,to=$('#sa',m).value.trim(),a=parseFloat($('#sv',m).value),e=$('#serr',m),sy=symOf(k);
+ pvCheck();
+ /* Amount-first send screen: big centered amount, token + send-type pills, quick % chips. */
+ const W={k:held[0]};let pfee=null;
+ fetch('/api/privacy/fee',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{pfee=j&&j.usd>0?j.usd:0}).catch(()=>{});
+ const room=k=>+maxOf(k,SEND_RESERVE)||0;
+ modal('Withdraw','',`<div class="wd">
+ <div class="wd-to"><label for="sa">To</label><input id="sa" placeholder="Paste a Solana address" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="button" class="wd-paste" id="spaste">Paste</button></div>
+ <div class="wd-pills"><button type="button" class="wd-pill" id="stok" aria-haspopup="listbox"></button><button type="button" class="wd-pill" id="stype" aria-haspopup="dialog">Standard ${ic('down',14)}</button></div>
+ <div class="wd-sheet" id="ssheet" hidden></div>
+ <input id="sv" class="wd-amt num" inputmode="decimal" placeholder="0" autocomplete="off" aria-label="Amount">
+ <div class="wd-usd num" id="susd">$0.00</div>
+ <div class="wd-q"><button type="button" data-p=".25">25%</button><button type="button" data-p=".5">50%</button><button type="button" data-p=".75">75%</button><button type="button" data-p="1">Max</button></div>
+ <p class="hint wd-note">Only send to a Solana address. If it's an exchange, make sure it accepts this token on Solana. Transfers can't be reversed.</p>
+ <div class="err" id="serr"></div><button class="btn primary block" id="sgo" disabled>Enter an amount</button></div>`,
+ m=>{const sv=$('#sv',m),sa=$('#sa',m),go=$('#sgo',m),sh=$('#ssheet',m),err=$('#serr',m);
+  const tokPill=()=>{$('#stok',m).innerHTML=`${tokav(W.k)}<b>${esc(symOf(W.k))}</b><span class="wd-bal num">${fmtAmt(S.bal[W.k]||0)}</span>${ic('down',14)}`};
+  const sync=()=>{const a=parseFloat(sv.value),k=W.k,p=T[k]&&T[k].price;$('#susd',m).textContent=a>0&&p?fmtUsd(a*p):'$0.00';
+   err.textContent='';const ok=a>0&&/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(sa.value.trim());go.disabled=!(a>0);
+   go.textContent=!(a>0)?'Enter an amount':!sa.value.trim()?'Add an address':`Withdraw ${fmtAmt(a)} ${symOf(k)}`;go.classList.toggle('ready',ok)};
+  tokPill();sv.oninput=sync;sa.oninput=sync;
+  $('#spaste',m).onclick=()=>navigator.clipboard&&navigator.clipboard.readText().then(t=>{sa.value=String(t||'').trim();sync()}).catch(()=>toast('Couldn’t read the clipboard. Paste it into the box.'));
+  m.querySelectorAll('.wd-q button').forEach(b=>b.onclick=()=>{const p=+b.dataset.p,r=room(W.k);sv.value=p>=1?String(maxOf(W.k,SEND_RESERVE)):String(Math.floor(r*p*1e6)/1e6);sync()});
+  const close=()=>{sh.hidden=true;sh.innerHTML=''};
+  $('#stok',m).onclick=()=>{if(!sh.hidden&&sh.dataset.k==='tok')return close();sh.dataset.k='tok';sh.hidden=false;
+   sh.innerHTML=`<b class="wd-sh-t">Choose a token</b>${held.map(k=>`<button type="button" class="wd-opt${k===W.k?' on':''}" data-k="${esc(k)}">${tokav(k)}<span class="grow"><b>${esc(symOf(k))}</b><small class="hint num">${fmtAmt(S.bal[k])}${T[k]&&T[k].price?` · ${fmtUsd(usd(k,S.bal[k]))}`:''}</small></span></button>`).join('')}`;
+   sh.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{W.k=b.dataset.k;sv.value='';tokPill();close();sync()})};
+  $('#stype',m).onclick=()=>{if(!sh.hidden&&sh.dataset.k==='type')return close();sh.dataset.k='type';sh.hidden=false;const priv=pvOn()||hxOn();
+   sh.innerHTML=`<b class="wd-sh-t">Send type</b>
+   <button type="button" class="wd-opt on" data-t="std"><span class="wd-ic">${ic('send',16)}</span><span class="grow"><b>Standard</b><small class="hint">Your wallet shows on the transfer. Only Solana's network fee.</small></span></button>
+   <button type="button" class="wd-opt" data-t="priv" ${priv?'':'aria-disabled="true"'}><span class="wd-ic">${ic('lock',16)}</span><span class="grow"><b>Private${priv?'':' <span class="pvsoonb">Coming soon</span>'}</b><small class="hint">The receiver never sees your Callit wallet. ${pfee?`$${pfee.toFixed(2)} Callit fee`:'No Callit fee'} + Privacy Cash's 0.35%. Takes a bit longer.</small></span></button>`;
+   sh.querySelector('[data-t="std"]').onclick=close;sh.querySelector('[data-t="priv"]').onclick=()=>{if(priv){closeModal();pwithdrawModal()}}};
+  go.onclick=()=>{const k=W.k,to=sa.value.trim(),a=parseFloat(sv.value),e=err,sy=symOf(k);
    if(!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(to))return e.textContent='That isn’t a valid Solana address. Check it and try again.';
    if(to===S.addr)return e.textContent='That’s your own Callit wallet. Paste a different address.';
    if(!(a>0))return e.textContent='Enter an amount above zero.';
