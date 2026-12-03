@@ -5,7 +5,7 @@ on:
 jobs:
   dryrun:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: scripts/meteora-dryrun
@@ -17,7 +17,7 @@ jobs:
       - uses: actions/cache/restore@v4
         with: { path: scripts/meteora-dryrun/wallet, key: devnet-test-wallet-v1 }
       - run: npm install --no-audit --no-fund
-      - run: node run.mjs
+      - run: node dbc.mjs
       - uses: actions/cache/save@v4
         if: always() && hashFiles('scripts/meteora-dryrun/wallet/devnet.json') != ''
         continue-on-error: true
