@@ -2819,7 +2819,7 @@ function pvLoad(m){pvMod().then(mod=>Promise.all([mod.walletBalances(S.addr),mod
  }})).catch(err=>{if(!m.isConnected)return;$('#pvbody',m).innerHTML=`<div class="empty" style="padding:18px 8px"><b>Private withdraw is unavailable right now</b><p>${esc(isUserCancel(err)?'You cancelled the signature.':friendlyError(err))}</p><button class="btn block" data-act="pwithdraw">Try again</button></div>`})}
 /* Helius Rings rail: same two steps, SOL only, the user's wallet pays the send fee. */
 const HX={mode:null,priv:null};
-function pvLoadH(m){hxMod().then(mod=>Promise.all([mod.walletSol(S.addr),mod.isUnlocked(S.addr)?mod.privateBalance(S.addr).catch(()=>null):Promise.resolve(HX.priv),Promise.resolve(true),mod.protocolFee()]).then(([sol,priv,gas,pf])=>{if(!m.isConnected)return;/* sends are paid and signed by the user's own wallet now; no Callit gas wallet in the path */
+function pvLoadH(m){hxMod().then(mod=>Promise.all([mod.walletSol(S.addr),mod.isUnlocked(S.addr)?mod.privateBalance(S.addr).catch(()=>null):Promise.resolve(HX.priv),(mod.SPONSORED_SEND?mod.gasInfo():Promise.resolve(true)),mod.protocolFee()]).then(([sol,priv,gas,pf])=>{if(!m.isConnected)return;/* default: the user's wallet pays and signs sends; sponsored (gas wallet) path behind NEXT_PUBLIC_HELIUS_SPONSORED_SEND */
  HX.priv=priv;const pb=priv?priv.ui:0;
  if(!HX.mode)HX.mode=pb>0?'send':'shield';
  const hRes=mod.feeReserve(!!(priv&&priv.registered)),wMax=Math.max(0,Math.floor((sol-hRes-(pf?pf.sol:0))*1e6+1e-6)/1e6),pMax=Math.floor(pb*1e6+1e-6)/1e6;
@@ -2830,7 +2830,7 @@ function pvLoadH(m){hxMod().then(mod=>Promise.all([mod.walletSol(S.addr),mod.isU
  <div class="err" id="hxerr"></div><button class="btn primary block" id="hxgo">${ic('lock',16)} Add to private balance</button>`;
  const sendForm=`<div class="field"><label for="hxa">To address</label><input id="hxa" class="input" placeholder="Solana address" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
  <div class="field"><label for="hxv">Amount (SOL)</label><div style="display:flex;gap:8px"><input id="hxv" class="input num" inputmode="decimal" placeholder="0"><button class="mx lg" id="hxmax">Max</button></div></div>
- <p class="hint" style="margin:-4px 0 10px">${gas?`You approve the send in your wallet and pay Solana's small network fee from it (keep about 0.003 SOL outside the private balance). Minimum ${mod.MIN_SOL} SOL.`:'Private sending is paused right now. Your funds stay safe in your private balance.'}</p>
+ <p class="hint" style="margin:-4px 0 10px">${gas&&mod.SPONSORED_SEND?`Free — Callit covers the network fee, and your wallet signs nothing on-chain. Minimum ${mod.MIN_SOL} SOL.`:gas?`You approve the send in your wallet and pay Solana's small network fee from it (keep about 0.003 SOL outside the private balance). Minimum ${mod.MIN_SOL} SOL.`:'Private sending is paused right now. Your funds stay safe in your private balance.'}</p>
  <div class="err" id="hxerr"></div><button class="btn primary block" id="hxgo" ${gas?'':'disabled'}>${ic('send',16)} Send privately</button>`;
  $('#pvbody',m).innerHTML=`${pvRail()}${balCard}<div class="seg pvmode"><button data-m="shield" class="${HX.mode==='shield'?'on':''}">1. Add funds</button><button data-m="send" class="${HX.mode==='send'?'on':''}">2. Send privately</button></div>
   <div id="pvform">${HX.mode==='shield'?shieldForm:sendForm}</div>

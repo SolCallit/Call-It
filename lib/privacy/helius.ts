@@ -303,6 +303,14 @@ export async function shield(p: { owner: string; amount: number }, step: (m: str
  * Pays `amount` SOL from the private balance to `to`. The user's wallet signs nothing on-chain:
  * the proof carries the owner's off-chain signature and Callit's gas wallet pays the network fee.
  */
+/**
+ * Sponsored send (kept for when Helius enables it): Callit's gas wallet pays and the owner approves
+ * inside the proof (confidentialEddsa circuit), so the owner's wallet doesn't sign the transaction.
+ * Helius has that circuit switched off on mainnet (program error 7083), so it's off by default.
+ * Turn on with NEXT_PUBLIC_HELIUS_SPONSORED_SEND=1 once Helius enables it.
+ */
+const SPONSORED = process.env.NEXT_PUBLIC_HELIUS_SPONSORED_SEND === '1';
+
 export async function sendPrivately(
   p: { owner: string; amount: number; to: string },
   step: (m: string) => void,
@@ -310,6 +318,8 @@ export async function sendPrivately(
   const { l, s } = await unlock(p.owner, step);
   let recipient: ReturnType<Kit['address']>;
   try { recipient = l.kit.address(p.to); } catch { throw new PrivateError('That isn’t a valid Solana address.', 'validate'); }
+  const gas = SPONSORED ? await gasInfo() : null;
+  if (SPONSORED && !gas) throw new PrivateError('Private sending is paused right now. Your funds are safe in your private balance — try again later.', 'gas');
   step('Syncing your private balance…');
   await syncW(l, s);
   step('Proving privately… keep this tab open (up to a minute)');
@@ -323,7 +333,8 @@ export async function sendPrivately(
       // switches the SDK to the in-proof signature circuit (confidentialEddsa), which Helius has
       // disabled on mainnet (program error 7083 CircuitFeatureDisabled). The standard circuit lists
       // the owner as a transaction signer anyway, so a separate gas wallet would hide nothing.
-      feePayer: l.kit.address(p.owner),
+      feePayer: l.kit.address(gas ? gas.address : p.owner),
+      ...(gas ? { owner: ownerSigner(l, p.owner, step) } : {}),
       recipient,
       amount: BigInt(Math.floor(p.amount * 1e9)),
     });
@@ -345,6 +356,7 @@ export async function sendPrivately(
     }
     throw new PrivateError(`The private send couldn’t be prepared (${codes.join(' → ') || 'unknown'}). Your private balance is unchanged.`, 'prove', e);
   }
+  if (gas) return relaySponsored(l, s, tx, step);
   step('Approve the private send in your wallet…');
   const unsigned = l.kit.getBase64EncodedWireTransaction(tx as Parameters<Kit['getBase64EncodedWireTransaction']>[0]);
   let b64: string;
@@ -371,6 +383,24 @@ export async function sendPrivately(
   await confirm(s.client, sig, step);
   s.wallet = new l.spr.Wallet({ identity: s.keys.address() }); // next balance read re-syncs clean
   return { tx: sig };
+}
+
+/** Sponsored path: the gas relay signs as fee payer and broadcasts. */
+async function relaySponsored(l: Libs, s: NonNullable<typeof SESSION>, tx: unknown, step: (m: string) => void): Promise<{ tx: string }> {
+  step('Sending privately…');
+  const b64 = l.kit.getBase64EncodedWireTransaction(tx as Parameters<Kit['getBase64EncodedWireTransaction']>[0]);
+  // Signed-in users only (stops gas-wallet drain by bots); the server verifies and forgets — nothing is logged.
+  const token = await callitWallet().token().catch(() => null);
+  const r = await fetch('/api/privacy/hgas', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify({ tx: b64 }),
+  });
+  const j = (await r.json().catch(() => ({}))) as { tx?: string; error?: string; logs?: string[]; programErr?: unknown };
+  if (!r.ok || !j.tx) throw new PrivateError(j.error || 'The private send didn’t go through. Your private balance is unchanged.', 'relay', { status: r.status, programErr: j.programErr, logs: j.logs });
+  await confirm(s.client, j.tx, step);
+  s.wallet = new l.spr.Wallet({ identity: s.keys.address() });
+  return { tx: j.tx };
 }
 
 /** Shield, then send straight away (faster, but easier to match by timing). */
@@ -425,3 +455,4 @@ export function reportPrivateError(e: unknown, owner?: string) {
     }),
   })).catch(() => {});
 }
+export const SPONSORED_SEND = SPONSORED;
