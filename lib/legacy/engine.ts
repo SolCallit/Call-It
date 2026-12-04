@@ -1196,7 +1196,7 @@ function loadAdmin(){if(ADM.busy)return;ADM.busy=1;Promise.all([
   API('/api/admin/overview').then(j=>{ADM.data=j;ADM.err=null;ADM.tries=0}).catch(e=>{const m=e.message||'Not allowed';
    /* session not ready yet: keep "Loading" and try again rather than showing "Admins only" to an admin */
    if(/session expired/i.test(m)&&(ADM.tries=(ADM.tries||0)+1)<4){ADM.err=null;setTimeout(()=>{if(currentRoute()==='admin'&&!ADM.data)loadAdmin()},1500)}else ADM.err=m}),
-  API('/api/admin/radar').then(j=>{ADM.radar=j;ADM.rerr=null}).catch(e=>{ADM.rerr=e.message||'Radar unavailable'})
+  API('/api/admin/radar').then(j=>{ADM.radar=j;ADM.rerr=null}).catch(e=>{ADM.rerr=e.message||'Radar unavailable'}),API('/api/admin/buyback').then(j=>{ADM.bb=j;ADM.bberr=null}).catch(e=>{ADM.bberr=e.message||'Buyback unavailable'})
  ]).finally(()=>{ADM.busy=0;if(currentRoute()==='admin'&&!document.querySelector('#modal .modal'))render()})}
 /* Radar: volume, fees and where the fees go. Admins only. */
 function vRadar(){const R=ADM.radar;if(ADM.rerr)return `<div class="empty"><b>Radar couldn't load</b><p>${esc(ADM.rerr)}</p></div>`;
@@ -1221,9 +1221,26 @@ function vRadar(){const R=ADM.radar;if(ADM.rerr)return `<div class="empty"><b>Ra
  <div class="rdcard"><div class="rdct"><b>Daily volume</b><span class="hint">Last 30 days · hover a bar</span></div><svg class="rdchart" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Daily volume, last 30 days">${bars}</svg>
   <div class="rdaxis hint"><span>${S30[0].day.slice(5)}</span><span>Today ${fmtUsd(S30[S30.length-1].vol)}</span></div></div>
  <div class="rdcard"><div class="rdct"><b>Where fees go</b><span class="hint">30 days · ${live?'earned':'projected'} · split call buy · buy · sell</span></div><div class="rdsplit">${seg}</div>${brow}</div>
+ ${vBuybackCard()}
  <div class="rd2"><div class="rdcard"><div class="rdct"><b>Top tokens</b><span class="hint">30d</span></div><div class="tablewrap"><table><thead><tr><th>Token</th><th>Volume</th><th>Trades</th></tr></thead><tbody>${toks||'<tr><td colspan="3" class="muted">No trades yet</td></tr>'}</tbody></table></div></div>
  <div class="rdcard"><div class="rdct"><b>Top traders</b><span class="hint">30d</span></div><div class="tablewrap"><table><thead><tr><th>Trader</th><th>Volume</th><th>Trades</th><th>Fees</th></tr></thead><tbody>${trs||'<tr><td colspan="4" class="muted">No trades yet</td></tr>'}</tbody></table></div></div></div>
  <p class="hint" style="margin-top:12px">Counts trades made inside Callit only. Check the referral account on Solscan for what actually landed on-chain${c.referral?`: <a class="lnk" href="https://solscan.io/account/${esc(c.referral)}" target="_blank" rel="noopener">${esc(short(c.referral))}</a>`:''}.</p>`}
+/* Buyback funding: lifetime buyback share earned vs moved into the buyback wallet. The treasury wallet signs in its own app via a Solana Pay link. */
+function vBuybackCard(){const B=ADM.bb;
+ if(ADM.bberr)return `<div class="rdcard"><div class="rdct"><b>Buyback wallet</b></div><p class="hint">${/no_buyback_wallet/.test(ADM.bberr)?'Set <code>BUYBACK_WALLET</code> in Vercel, then redeploy.':esc(ADM.bberr)}</p></div>`;
+ if(!B)return '';
+ const hist=(B.fundings||[]).map(f=>`<tr><td>${esc(new Date(f.created_at).toLocaleDateString())}</td><td class="num">${fmtAmt(+f.sol)} SOL</td><td class="num">${f.usd!=null?fmtUsd(+f.usd):'—'}</td><td><a class="lnk" href="https://solscan.io/tx/${esc(f.tx_sig)}" target="_blank" rel="noopener">${esc(short(f.tx_sig))}</a></td></tr>`).join('');
+ return `<div class="rdcard"><div class="rdct"><b>Buyback wallet</b><span class="hint">All time · moved from treasury</span></div>
+ ${B.migrated?'':`<div class="rdnote"><b>Run migration 0031</b> in Supabase so fundings are recorded.</div>`}
+ <div class="rdgrid">
+  <div class="rdstat"><span>Buyback share earned</span><b class="num">${fmtUsd(B.earnedUsd)}</b></div>
+  <div class="rdstat"><span>Already moved</span><b class="num">${fmtUsd(B.fundedUsd)}</b></div>
+  <div class="rdstat fee"><span>Still owed</span><b class="num">${fmtUsd(B.owedUsd)}</b><small>${B.owedSol!=null?`≈ ${fmtAmt(B.owedSol)} SOL`:'SOL price unavailable'}</small></div>
+  <div class="rdstat"><span>Wallet balance</span><b class="num">${fmtAmt(B.balanceSol)} SOL</b><small><a class="lnk" href="https://solscan.io/account/${esc(B.wallet)}" target="_blank" rel="noopener">${esc(short(B.wallet))}</a></small></div>
+ </div>
+ ${B.pay?`<div class="bbfund"><a class="btn primary" href="${esc(B.pay)}" id="bbpay">Fund ${fmtAmt(B.owedSol)} SOL from treasury</a><button class="btn" data-act="bbcopy">Copy link</button><button class="btn" data-act="bbcheck">I've sent it</button></div>
+ <p class="hint">Opens your wallet app with the amount filled in. Approve it from the <b>treasury</b> wallet, then tap “I've sent it”. Callit never sees the treasury key.</p>`:`<p class="hint">Nothing owed right now.</p>`}
+ ${hist?`<div class="tablewrap" style="margin-top:10px"><table><thead><tr><th>Date</th><th>SOL</th><th>USD</th><th>Tx</th></tr></thead><tbody>${hist}</tbody></table></div>`:''}</div>`}
 setInterval(()=>{if(!document.hidden&&currentRoute()==='admin')loadAdmin()},15e3);
 /* Payouts: the payout wallet, what callers are owed, claims, and the emergency stop. Admins only. */
 const PAY={d:null,err:null,busy:0};
@@ -4538,7 +4555,9 @@ document.addEventListener('click',e=>{
    if(imp>15)return modal('High price impact',`This swap moves the price about ${imp.toFixed(1)}%. You may get much less than shown.`,`<button class="btn block" style="background:var(--down);color:#fff;border-color:var(--down)" id="impgo">Swap anyway</button><button class="btn ghost block" data-act="close" style="margin-top:8px">Cancel</button>`,m=>$('#impgo',m).onclick=()=>{closeModal();go()});
    go()},
   swmax:()=>{const w=S.swap,f=+b.dataset.f;w.amt=f===1?maxOf(w.from):floor6(+maxOf(w.from)*f);renderSwaps();if(f===1&&w.from==='SOL')toast(`Kept ${FEE_RESERVE} SOL for network fees`)},
-  slip:()=>{S.slip=+b.dataset.f;SWS.slip=S.slip;saveSWS();renderSwaps()},swapset:()=>swapSettings(),heatf:()=>{HEATF.k=HEATF.k===b.dataset.f?'':b.dataset.f;saveHeat();render()},heatdz:()=>{HEATF.hide=!HEATF.hide;saveHeat();render()},admtab:()=>{ADM.tab=b.dataset.f;if(b.dataset.f==='payouts')loadPayouts(1);if(b.dataset.f==='telegram')loadTgAdmin(1);render()},
+  slip:()=>{S.slip=+b.dataset.f;SWS.slip=S.slip;saveSWS();renderSwaps()},swapset:()=>swapSettings(),heatf:()=>{HEATF.k=HEATF.k===b.dataset.f?'':b.dataset.f;saveHeat();render()},heatdz:()=>{HEATF.hide=!HEATF.hide;saveHeat();render()},bbcopy:()=>{const p=ADM.bb&&ADM.bb.pay;if(p&&navigator.clipboard)navigator.clipboard.writeText(p).then(()=>toast('Payment link copied. Open it in the treasury wallet.')).catch(()=>toast('Couldn’t copy'))},
+bbcheck:()=>{const r=ADM.bb&&ADM.bb.reference;if(!r)return;b.disabled=true;b.textContent='Checking…';API('/api/admin/buyback',{method:'POST',body:JSON.stringify({reference:r})}).then(j=>{if(j.found){toast(`Recorded ${fmtAmt(j.sol)} SOL into the buyback wallet`);API('/api/admin/buyback').then(x=>{ADM.bb=x;render()})}else{toast('Not on-chain yet. Wait a few seconds after approving, then try again.');b.disabled=false;b.textContent="I've sent it"}}).catch(e=>{toast(e.message||'Check failed');b.disabled=false;b.textContent="I've sent it"})},
+admtab:()=>{ADM.tab=b.dataset.f;if(b.dataset.f==='payouts')loadPayouts(1);if(b.dataset.f==='telegram')loadTgAdmin(1);render()},
   claim:()=>doClaim(),earnopen:()=>{EARN.open=!EARN.open;render()},tglink:()=>{tgLink()},tgunlink:()=>{API('/api/telegram/link',{method:'DELETE'}).then(()=>{TGL.d=null;loadTg();toast('Telegram unlinked')}).catch(e=>toast(e.message))},
   paypause:()=>{API('/api/admin/payouts',{body:{action:b.dataset.f}}).then(()=>{toast(b.dataset.f==='pause'?'Claims paused':'Claims resumed');loadPayouts(1)}).catch(e=>toast(e.message))},
   tgconnect:()=>{API('/api/admin/telegram',{body:{action:'connect'}}).then(()=>{toast('Bot connected');loadTgAdmin(1)}).catch(e=>toast(e.message))},
