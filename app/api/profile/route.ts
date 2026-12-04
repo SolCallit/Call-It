@@ -119,8 +119,12 @@ export async function GET(req: Request) {
   const handle = sp.get('handle');
   if (!db) return NextResponse.json({ profile: null });
   if (!isHandle(handle)) return NextResponse.json({ error: 'invalid_handle' }, { status: 400 });
-  const { data, error } = await db.from('profiles')
-    .select('id, handle, display_name, bio, website, x_handle, avatar_url, banner_url, created_at').eq('handle', handle).maybeSingle();
+  const PUB = 'id, handle, display_name, bio, website, x_handle, avatar_url, banner_url, created_at';
+  type PubRow = { id: string; banned_at?: string | null; [k: string]: unknown };
+  let res = await db.from('profiles').select(PUB + ', banned_at').eq('handle', handle).maybeSingle();
+  // banned_at arrives with migration 0032.
+  if (res.error && /banned_at/.test(res.error.message)) res = await db.from('profiles').select(PUB).eq('handle', handle).maybeSingle();
+  const data = res.data as unknown as PubRow | null, error = res.error;
   if (error) return NextResponse.json({ error: 'db_read' }, { status: 500 });
   if (!data) return NextResponse.json({ profile: null }, { status: 404 });
   const [fr, fg, ps] = await Promise.all([

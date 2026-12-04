@@ -1272,3 +1272,10 @@ html:has(body.lock){overflow:hidden}
 
 /* Admin: buyback funding */
 .bbfund{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 6px}
+
+/* Anti-farming: blocked badge on a profile */
+.fblocked{display:inline-flex;align-items:center;gap:6px;margin-top:8px;padding:5px 12px;border-radius:999px;font-size:12.5px;font-weight:600;color:var(--down);background:color-mix(in srgb,var(--down) 12%,transparent);border:1px solid color-mix(in srgb,var(--down) 35%,transparent)}
+.fblocked[role=button]{cursor:pointer}
+.fcase.open{border-color:color-mix(in srgb,var(--down) 45%,transparent)}
+.fcase details{margin-top:8px}
+.fcase summary{cursor:pointer;font-size:13px}

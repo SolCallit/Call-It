@@ -256,6 +256,15 @@ export default function AuthBridge() {
         let ref = '';
         try { ref = localStorage.getItem('callit.ref') || ''; } catch { /* storage blocked */ }
         const r = await fetch('/api/session', { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify(ref ? { ref } : {}) });
+        if (r.status === 403) {
+          // Wallet, email or X account belongs to an account blocked for farming: no sign-in.
+          const e = (await r.json().catch(() => ({}))) as { error?: string };
+          if (e.error === 'blocked_identity') {
+            engine(() => (window as unknown as { callitIdentityBlocked?: () => void }).callitIdentityBlocked?.());
+            await logout().catch(() => {});
+            return;
+          }
+        }
         if (!r.ok) throw new Error(`session_http_${r.status}`);
         const j = (await r.json()) as { profile: CallitProfile; isNew: boolean; persisted?: boolean; reason?: string };
         if (j.persisted === false) console.warn('[callit] profile not saved:', j.reason);
@@ -269,7 +278,7 @@ export default function AuthBridge() {
         apply(localProfile(user, wallet));
       }
     })();
-  }, [ready, authenticated, user, walletKey, wallets, getAccessToken, resync]);
+  }, [ready, authenticated, user, walletKey, wallets, getAccessToken, resync, logout]);
 
   // Keep notifications fresh: every 30s while the tab is visible, and right away when it comes back.
   useEffect(() => {

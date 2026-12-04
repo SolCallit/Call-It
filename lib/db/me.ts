@@ -23,16 +23,25 @@ export async function requireMe(req: Request): Promise<Authed | NextResponse> {
   const db = supabaseAdmin();
   if (!db) return json({ error: 'database_not_configured' }, 503);
   const gate = gateOn();
-  const { data, error } = await db.from('profiles').select(gate ? 'id, handle, wallet_address, access_at' : 'id, handle, wallet_address').eq('privy_id', privyId).maybeSingle();
+  const cols = gate ? 'id, handle, wallet_address, access_at' : 'id, handle, wallet_address';
+  let { data, error } = await db.from('profiles').select(cols + ', banned_at').eq('privy_id', privyId).maybeSingle();
+  // Before migration 0032 there's no banned_at column: read without it.
+  if (error && /banned_at/.test(error.message)) ({ data, error } = await db.from('profiles').select(cols).eq('privy_id', privyId).maybeSingle());
   if (error) return json({ error: 'db_read', detail: error.message }, 500);
   if (!data) return json({ error: 'no_profile' }, 404);
-  const row = data as unknown as Me & { access_at?: string | null };
+  const row = data as unknown as Me & { access_at?: string | null; banned_at?: string | null };
+  // Blocked for farming: reading is fine, writing isn't, except moving their own funds out and appealing.
+  if (row.banned_at && req.method !== 'GET' && !blockedOpenPath(req.url)) return json({ error: 'account_blocked' }, 403);
   // Invite-only: writes need an unlocked account (admins always pass).
   if (gate && !row.access_at && req.method !== 'GET' && !openPath(req.url) && !isAdminRow(row)) {
     return json({ error: 'access_required' }, 403);
   }
   return { db, me: { id: row.id, handle: row.handle, wallet_address: row.wallet_address } };
 }
+
+/** What a blocked account can still do: withdraw/send/swap its own funds (non-custodial), log those, and appeal. */
+const BLOCKED_OPEN = [/^\/api\/wallet\//, /^\/api\/privacy\//, /^\/api\/swap\//, /^\/api\/transactions$/, /^\/api\/reports\/appeal$/, /^\/api\/session$/, /^\/api\/notifications/, /^\/api\/push/];
+const blockedOpenPath = (url: string) => { try { const p = new URL(url).pathname; return BLOCKED_OPEN.some((r) => r.test(p)); } catch { return false; } };
 
 /** Same rule as requireAdmin: ADMIN_WALLETS when set, otherwise ADMIN_HANDLES. */
 function isAdminRow(r: { handle: string; wallet_address: string | null }) {

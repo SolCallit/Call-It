@@ -6,6 +6,7 @@ import { toHandle } from '@/lib/auth/handle';
 import type { CallitProfile } from '@/lib/auth/types';
 import { welcomeNewUser } from '@/lib/notify/welcome';
 import { referralOn } from '@/lib/fees/model';
+import { identitiesOf, identityBanned } from '@/lib/moderation/farming';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -49,6 +50,11 @@ export async function POST(req: Request) {
       if (!up.error) return NextResponse.json({ profile: up.data, isNew: false, persisted: true });
     }
     return NextResponse.json({ profile: existing.data, isNew: false, persisted: true });
+  }
+
+  // New user: an account blocked for farming can't come back with the same login, wallet, email or X account.
+  if (await identityBanned(db, identitiesOf(privyId, info))) {
+    return NextResponse.json({ error: 'blocked_identity' }, { status: 403 });
   }
 
   // New user: pick a unique handle.

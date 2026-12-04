@@ -31,6 +31,8 @@ type LinkedAccount = {
 
 export type PrivyUserSummary = {
   solanaWallet: string | null;
+  /** Every linked Solana wallet (embedded and external). */
+  solanaWallets?: string[];
   xUsername: string | null;
   email: string | null;
   emailLocal: string | null;
@@ -70,6 +72,7 @@ export async function getPrivyUser(userId: string): Promise<PrivyUserSummary> {
     : null;
   return {
     solanaWallet: wallet,
+    solanaWallets: sol.map((a) => a.address).filter((a): a is string => !!a),
     xUsername: x?.username || null,
     email,
     emailLocal: email ? email.split('@')[0] : null,
