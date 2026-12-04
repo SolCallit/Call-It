@@ -271,7 +271,7 @@ Object.assign(S,{cat:(()=>{try{const v=localStorage.getItem('callit.cat');return
  muted:new Set(),blocked:new Set(),lists:[],followers:null,
  bm:(()=>{try{return new Set(JSON.parse(localStorage.getItem('callit.bm')||'[]'))}catch(_){return new Set()}})()});
 const saveBm=()=>{try{localStorage.setItem('callit.bm',JSON.stringify([...S.bm]))}catch(_){}};
-const PUB={},AVURL={},RLOADED={};let SYNCWARN=0;
+const PUB={},AVURL={},RLOADED={},RMETA={};let SYNCWARN=0;
 /* Right after the app opens, Privy can take a few seconds to hand over the session token. A request
    sent in that gap looks signed-out to the server. Wait for the token (only when this browser had a
    session) instead of telling a signed-in user their session expired. */
@@ -3414,26 +3414,34 @@ function rtree(reps){const byId={},roots=[],kids={};
 /* One comment. `child` ones sit indented under their parent with a smaller avatar. */
 function rbub(x,k,ri,child){const rid=x.id!=null?String(x.id):'';
  return `<div class="rep rbub${child?' rkid':''}"><a href="#/profile/${x.h}" aria-label="Open @${esc(x.h)}'s profile">${avatar(x.h,child?'sm':'')}</a><div class="grow rbody">
-  <div class="phead" style="margin:0"><span class="pname">${esc(nameOf(x.h))}</span><span class="hint">@${esc(x.h)}</span><time>${x.ago==='now'?'now':x.ago}</time></div>
+  <div class="phead" style="margin:0"><span class="pname">${esc(nameOf(x.h))}</span><span class="hint">@${esc(x.h)}</span>${x.cl?`<span class="rbadge rcall">${ic('crown',11)}Caller</span>`:x.b?`<span class="rbadge">${ic('check',11)}Bought this call</span>`:''}<time>${x.ago==='now'?'now':x.ago}</time></div>
   ${x.t?`<p class="ptext" style="margin:4px 0 0">${rich(x.t)}</p>`:''}${mediaGrid(x.media)}
   <div class="rbar"><button class="act" data-act="rrep" data-h="${esc(x.h)}" data-pid="${esc(rid)}" aria-label="Reply to @${esc(x.h)}">${ic('reply',16)}<span class="num">${x.reps||''}</span></button>
   <button class="act${x.rted?' reposted':''}" data-act="rrt" data-p="${k.id}" data-i="${ri}" aria-label="Repost">${ic('repost',16)}<span class="num">${x.rts||''}</span></button>
   <button class="act${x.liked?' liked':''}" data-act="rlike" data-p="${k.id}" data-i="${ri}" aria-label="Like">${ic('heart',16,x.liked)}<span class="num">${x.likes||''}</span></button></div></div></div>`}
 function rthread(reps,k){if(!reps.length)return `<div class="rempty"><span class="rempty-ic">${ic('reply',22)}</span><b>Quiet in here</b><p>Start the thread. First take gets seen.</p></div>`;
- const {roots,kids}=rtree(reps),idx=x=>reps.indexOf(x);
+ const t=rtree(reps),kids=t.kids,idx=x=>reps.indexOf(x),top=t.roots.filter(x=>x.cl||x.b),rest=t.roots.filter(x=>!(x.cl||x.b));
+ const fold=top.length&&rest.length,okey='oth:'+k.id,oopen=ROPEN.has(okey),roots=fold?top:t.roots;
+ return rgroups(roots,kids,idx,k)+(fold?`<div class="roth${oopen?' open':''}"><button class="rmore roth-b" data-act="rtog" data-pid="${esc(okey)}" aria-expanded="${oopen}"><i></i>${oopen?'Hide other replies':`Others (${rest.length})`}<span class="hint">Didn’t buy this call</span></button>${oopen?rgroups(rest,kids,idx,k):''}</div>`:'')}
+function rgroups(roots,kids,idx,k){
  return roots.map(r=>{const rid=r.id!=null?String(r.id):'',ch=kids[rid]||[],open=ROPEN.has(rid);
   return `<div class="rgrp">${rbub(r,k,idx(r),0)}
   ${ch.length?`<div class="rkids${open?' open':''}">${open?ch.map(c=>rbub(c,k,idx(c),1)).join(''):''}
    <button class="rmore" data-act="rtog" data-pid="${esc(rid)}" aria-expanded="${open}"><i></i>${open?'Hide replies':`View ${ch.length} ${ch.length===1?'reply':'replies'}`}</button></div>`:''}</div>`}).join('')}
 const RLINES=['Aped a small bag. Chart looks clean.','What is the dev wallet holding right now?','Target feels conservative ngl','In since 1M, not selling here','Liquidity is thin, careful with size','Good call. Following for the next one','Bundled supply worries me a bit','This is the one 🚀'];
-function repliesOf(k){if(!RLOADED[k.id]&&realAuth()){RLOADED[k.id]=1;fetch('/api/posts/replies?ref='+encodeURIComponent(k.id)).then(r=>r.ok?r.json():null).then(j=>{if(!j||!j.replies.length)return;j.replies.forEach(x=>{if(x.avatar_url)AVURL[x.handle]=x.avatar_url;if(x.display_name)DN[x.handle]=x.display_name});const real=j.replies.map(x=>liveAgo({h:x.handle,t:x.body,likes:0,rts:0,reps:0,media:x.media,id:x.id,pid:x.parent_id||null},Date.parse(x.created_at)));REPLIES[k.id]=[...real,...(REPLIES[k.id]||[]).filter(x=>!x.mine)];k.replies=Math.max(k.replies||0,REPLIES[k.id].length);if(currentRoute()==='post')render()}).catch(()=>{})}
+function repliesOf(k){if(!RLOADED[k.id]&&realAuth()){RLOADED[k.id]=1;API('/api/posts/replies?ref='+encodeURIComponent(k.id)).then(j=>{if(!j)return;RMETA[k.id]={gate:!!j.gate,bo:!!j.buyers_only,meb:!!j.me_bought,mec:!!j.me_caller};if(!j.replies.length){if(currentRoute()==='post')render();return}j.replies.forEach(x=>{if(x.avatar_url)AVURL[x.handle]=x.avatar_url;if(x.display_name)DN[x.handle]=x.display_name});const real=j.replies.map(x=>liveAgo({h:x.handle,t:x.body,likes:0,rts:0,reps:0,media:x.media,id:x.id,pid:x.parent_id||null,b:!!x.bought,cl:!!x.caller},Date.parse(x.created_at)));REPLIES[k.id]=[...real,...(REPLIES[k.id]||[]).filter(x=>!x.mine)];k.replies=Math.max(k.replies||0,REPLIES[k.id].length);if(currentRoute()==='post')render()}).catch(()=>{})}
  if(k.srv&&!REPLIES[k.id])REPLIES[k.id]=[];
  if(!REPLIES[k.id]){const r=rng(k.id*7+3),who=ranked().map(c=>c.h).filter(h=>h!==k.c),n=Math.min(k.replies||0,3+Math.floor(r()*3));
  const lines=[...RLINES].sort(()=>r()-.5);REPLIES[k.id]=Array.from({length:Math.min(n,lines.length)},(_,i)=>({h:who[Math.floor(r()*who.length)],t:lines[i],ago:(i+1)*(7+Math.floor(r()*20))+'m',likes:Math.floor(r()*40),rts:Math.floor(r()*9),reps:Math.floor(r()*5)})).sort((a,b)=>parseInt(b.ago)-parseInt(a.ago))}return REPLIES[k.id]}
 function drawRMedia(){const el=$('#rmedia');if(el)el.innerHTML=mediaGrid(RDRAFT.media,1);const n=$('#rbox [data-attn]');if(n)n.textContent=RDRAFT.media.length?RDRAFT.media.length+'/4':'';const g=$('#rgo'),i=$('#rin');if(g&&i)g.disabled=!(i.value.trim()||RDRAFT.media.length)}
+/* Buyers-only threads. The switch only shows once NEXT_PUBLIC_BUYERS_ONLY=1, and only to the caller. */
+function rlocked(k){const m=RMETA[k.id];return !!(m&&m.gate&&m.bo&&S.connected&&!m.meb&&!m.mec&&k.c!==S.me)}
+function rlockBar(k){const m=RMETA[k.id];if(!m||!m.gate||k.kind!=='meme'||!(m.mec||k.c===S.me))return '';
+ return `<div class="rlockbar"><span>Who can reply</span>${vseg('rlock',[['all','Everyone','people'],['buyers','Buyers only','lock']],m.bo?'buyers':'all','Who can reply')}</div>`}
 function sendReply(id){if(!S.connected)return connectModal();const k=postBy(id),i=$('#rin'),v=i.value.trim();if(!v&&!RDRAFT.media.length)return;
  const md=RDRAFT.media.slice(),parent=RTO.pid||null;
- repliesOf(k).unshift({h:S.me,t:v,ago:'now',likes:0,rts:0,reps:0,media:md,mine:1,pid:parent});
+ const rm=RMETA[k.id]||{};if(rlocked(k))return toast('Only buyers of this call can reply');
+ repliesOf(k).unshift({h:S.me,t:v,ago:'now',likes:0,rts:0,reps:0,media:md,mine:1,pid:parent,cl:k.c===S.me||!!rm.mec,b:!!rm.meb});
  if(SYNC())upMedia(md).then(media=>bg('/api/posts/replies',{ref:String(k.id),body:v,media,parent:parent||undefined})).catch(()=>toast('Your reply couldn’t be saved'));
  k.replies=(k.replies||0)+1;RDRAFT.media=[];RTO.pid=null;RTO.h='';if(parent)ROPEN.add(parent);render();toast('Reply posted')}
 function vPost(id){const k=postBy(id);if(!k)return `<div class="empty"><b class="h2">This post is gone</b><p>It may have been removed.</p><a class="btn primary" href="#/home">Back to Home</a></div>`;
@@ -3457,9 +3465,9 @@ function vPost(id){const k=postBy(id);if(!k)return `<div class="empty"><b class=
    ${xacts(k,19).replace('data-act="track"','data-lbl="Watch" data-act="track"').replace('data-act="bmark"','data-lbl="Save" data-act="bmark"')}
    <button class="act" data-lbl="Share" data-act="share" data-id="${k.id}" aria-label="Share">${ic('share',19)}</button></div>
   ${RTO.pid?`<div class="rreplying">${ic('reply',14)}<span>Replying to <b>@${esc(RTO.h)}</b></span><button class="ib" data-act="rcancel" aria-label="Cancel reply">${ic('x',15)}</button></div>`:''}
-  <div class="rcomp${RTO.pid?' toreply':''}" id="rbox">${S.connected?avatar(S.me):`<span class="av rcav">${ic('pen',16)}</span>`}<div class="grow">
+  ${rlockBar(k)}${rlocked(k)?`<div class="rlocked">${ic('lock',18)}<div class="grow"><b>Buyers only</b><span>@${esc(k.c)} locked this thread to people who bought the call ($2+).</span></div>${k.t?`<button class="btn primary sm" data-act="qbuy" data-t="${esc(k.t)}" data-id="${k.id}">Buy the call</button>`:''}</div>`:`<div class="rcomp${RTO.pid?' toreply':''}" id="rbox">${S.connected?avatar(S.me):`<span class="av rcav">${ic('pen',16)}</span>`}<div class="grow">
    <textarea id="rin" class="rin" maxlength="280" rows="1" placeholder="${S.connected?(k.kind==='meme'?'Your take on this call…':'Add your take…'):'Sign in to join the thread'}" oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px';window.drawRMedia&&window.drawRMedia()" ${S.connected?'':'disabled'}></textarea><div id="rmedia"></div>
-   <div class="rfoot">${S.connected?attachBar():'<span class="grow"></span>'}<button class="btn primary rsendb" id="rgo" data-act="${S.connected?'rsend':'connect'}" data-id="${k.id}" ${S.connected?'disabled':''} aria-label="${S.connected?'Send reply':'Sign in'}">${S.connected?ic('send',17)+'<span>Send</span>':'Sign in'}</button></div></div></div></article>
+   <div class="rfoot">${S.connected?attachBar():'<span class="grow"></span>'}<button class="btn primary rsendb" id="rgo" data-act="${S.connected?'rsend':'connect'}" data-id="${k.id}" ${S.connected?'disabled':''} aria-label="${S.connected?'Send reply':'Sign in'}">${S.connected?ic('send',17)+'<span>Send</span>':'Sign in'}</button></div></div></div>`}</article>
  <div class="rhd"><b>Thread</b><span class="num">${reps.length}</span></div>
  <div class="replies rthread">${rthread(reps,k)}</div>`}
 
@@ -4556,6 +4564,8 @@ document.addEventListener('click',e=>{
   rrt:()=>{if(!S.connected)return connectModal();const x=REPLIES[b.dataset.p][+b.dataset.i];x.rted=!x.rted;x.rts+=x.rted?1:-1;b.classList.toggle('reposted',x.rted);b.querySelector('.num').textContent=x.rts||'';toast(x.rted?'Reposted':'Repost removed')},
   rtog:()=>{const id=b.dataset.pid;ROPEN.has(id)?ROPEN.delete(id):ROPEN.add(id);render()},
   rcancel:()=>{RTO.pid=null;RTO.h='';render()},
+  rlock:()=>{const id=location.hash.split('/')[2],m=RMETA[id];if(!m)return;const on=b.dataset.f==='buyers';if(on===m.bo)return;m.bo=on;render();
+   API('/api/posts/replies',{method:'PATCH',body:{ref:String(id),buyers_only:on}}).then(()=>toast(on?'Only buyers can reply now':'Everyone can reply again')).catch(e=>{m.bo=!on;render();toast(e.message)})},
   rrep:()=>{if(!S.connected)return connectModal();RTO.pid=b.dataset.pid||null;RTO.h=b.dataset.h||'';if(RTO.pid)ROPEN.add(RTO.pid);render();
    setTimeout(()=>{const i=$('#rin');if(!i)return;i.focus();$('#rbox').scrollIntoView({block:'center',behavior:'smooth'})},40)},
   share:()=>shareSheet(b.dataset.id),

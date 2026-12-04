@@ -1279,3 +1279,18 @@ html:has(body.lock){overflow:hidden}
 .fcase.open{border-color:color-mix(in srgb,var(--down) 45%,transparent)}
 .fcase details{margin-top:8px}
 .fcase summary{cursor:pointer;font-size:13px}
+
+/* ── Buyers first: badges, folded "Others", caller's buyers-only switch ── */
+.rbadge{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 8px;border-radius:999px;font:700 11px/1 var(--body);color:var(--up,#22C55E);background:color-mix(in srgb,var(--up,#22C55E) 14%,transparent);white-space:nowrap}
+.rbadge.rcall{color:var(--accent);background:color-mix(in srgb,var(--accent) 16%,transparent)}
+.roth{margin-top:4px}
+.roth-b{display:flex;align-items:center;gap:8px}
+.roth-b .hint{font-weight:500;opacity:.7}
+.roth.open>.roth-b{margin-bottom:6px}
+.rlockbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px 0;font:700 12px/1 var(--body);color:var(--muted)}
+.rlockbar .tgl{max-width:260px;flex:1}
+.rlocked{display:flex;align-items:center;gap:12px;margin:12px 16px 4px;padding:14px 16px;border-radius:18px;background:var(--bg2);border:1px solid var(--line);color:var(--muted)}
+.rlocked b{display:block;color:var(--text);font:800 14px/1.2 var(--display);margin-bottom:3px}
+.rlocked span{font-size:13px;line-height:1.35}
+.rlocked .btn{flex:none;white-space:nowrap;width:auto;min-width:0;height:38px;padding:0 16px;display:inline-flex;align-items:center}
+@media (max-width:420px){.rbadge{height:18px;padding:0 6px;font-size:10.5px}}
