@@ -7,8 +7,8 @@ import { onNewCall } from '@/lib/alerts/triggers';
 import { tierOf } from '@/lib/premium/server';
 import { perksOf } from '@/lib/premium/perks';
 
-/** Edits: within 1 hour of posting, up to 5 times. The post shows "Edited". */
-const EDIT_MS = 60 * 60e3, EDIT_MAX = 5;
+/** Edits: within 10 minutes of posting (long enough to fix a typo, too short to rewrite a call after it moves), up to 5 times. Shows "Edited". */
+const EDIT_MS = 10 * 60e3, EDIT_MAX = 5;
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -266,7 +266,7 @@ export async function DELETE(req: Request) {
 }
 
 /**
- * PATCH /api/posts { id, body } — edit your own post's text, X-style: within 1 hour of posting, up to 5 times.
+ * PATCH /api/posts { id, body } — fix your own post's text: within 10 minutes of posting, up to 5 times.
  * Only the words change. A call's token, entry, target and buy stay exactly as stamped. The post shows "Edited".
  */
 export async function PATCH(req: Request) {
@@ -281,7 +281,7 @@ export async function PATCH(req: Request) {
   if (e1 && /edit_count/.test(e1.message)) return json({ error: 'Editing switches on in a few minutes.' }, 503);
   if (!p) return json({ error: 'not_found' }, 404);
   const post = p as { id: string; kind: string; media: string[] | null; created_at: string; edit_count: number | null };
-  if (Date.now() - Date.parse(post.created_at) > EDIT_MS) return json({ error: 'Posts can only be edited in the first hour.' }, 403);
+  if (Date.now() - Date.parse(post.created_at) > EDIT_MS) return json({ error: 'Posts can only be edited in the first 10 minutes.' }, 403);
   if ((post.edit_count || 0) >= EDIT_MAX) return json({ error: `You can edit a post up to ${EDIT_MAX} times.` }, 403);
   const maxLen = perksOf(await tierOf(db, me.id)).postLen;
   const body = b.body.trim();
