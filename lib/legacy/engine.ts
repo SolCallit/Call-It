@@ -1284,8 +1284,8 @@ function vAccessAdmin(){const d=ACA.d;if(ACA.err)return `<div class="empty"><p>$
 const BUGS={d:null,err:null,busy:0};
 function loadBugs(force){if(BUGS.busy||(!force&&BUGS.d))return;BUGS.busy=1;API('/api/bugs').then(j=>{BUGS.d=j.reports||[];BUGS.pts=j.points||25;BUGS.err=j.migration===false?'migration':null}).catch(e=>{BUGS.err=e.message}).finally(()=>{BUGS.busy=0;if(currentRoute()==='admin'&&ADM.tab==='reports')render()})}
 /* ---------- anti-farming: users report, admins confirm, guilty accounts are blocked ---------- */
-var FARM_R=[['dumped_on_followers','Dumped on followers','Sold into the people who bought their call'],['coordinated_pump','Coordinated pump','Group pump and dump around a call'],['fake_engagement','Fake engagement','Bought likes, reposts or follows'],['alt_accounts','Alt accounts','Runs other accounts to boost their record'],['other','Something else','Tell us what happened']];
-var FARM_L=Object.fromEntries(FARM_R.map(r=>[r[0],r[1]]));
+var FARM_R=[['dumped_on_followers','Dumped on followers','Sold into the people who bought their call'],['coordinated_pump','Coordinated pump','Group pump and dump around a call'],['fake_engagement','Fake engagement','Bought likes, reposts or follows'],['other','Something else','Tell us what happened']];
+var FARM_L={...Object.fromEntries(FARM_R.map(r=>[r[0],r[1]])),alt_accounts:'Alt accounts'};
 function farmReport(h,postId){if(!S.connected)return connectModal(()=>farmReport(h,postId));if(h===S.me)return toast('You can’t report yourself');
  let reason='';
  modal(`Report @${esc(h)} for farming`,'Reports are private. @'+esc(h)+' won’t see who reported them. An admin checks the trades before anything happens.',
@@ -2037,7 +2037,7 @@ function vAbout(){return `<div class="prose"><div style="margin-bottom:18px">${s
  ].map(([i,t,d])=>`<div class="hp"><span class="hpi">${ic(i,18)}</span><div><b>${t}</b><p>${d}</p></div></div>`).join('')}</div>
  <b class="h2" style="display:block;margin:22px 0 10px">Points, cashback &amp; monthly rewards</b>
  <div class="howpay">${[
-  ['swap','Earn points','1 point for every $10 you trade on Callit, +50 when your call holds 2X, +100 when it hits your target. Only verified on-chain activity counts, so likes and alt accounts can’t farm points.'],
+  ['swap','Earn points','10 points for every $10 you trade on Callit, +50 when your call holds 2X, +100 when it hits your target. Only verified on-chain activity counts, so likes and alt accounts can’t farm points.'],
   ['wallet','Cashback for buyers','10% of Callit’s fee comes back to you on every buy. It unlocks once you reach 1,000 points and is paid with your earnings.'],
   ['crown','Monthly rewards','The top of the monthly Points board gets paid. The board resets to zero on the 1st of every month, so anyone who puts in the work can get in. Not everyone qualifies. Anyone can.'],
  ].map(([i,t,d])=>`<div class="hp"><span class="hpi">${ic(i,18)}</span><div><b>${t}</b><p>${d}</p></div></div>`).join('')}</div>

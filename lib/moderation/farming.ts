@@ -15,7 +15,8 @@ export const CASE_MIN_REPORTERS = Number(process.env.FARM_CASE_MIN_REPORTERS) ||
 export const REPORTER_MIN_AGE_DAYS = Number(process.env.FARM_REPORTER_MIN_AGE_DAYS) || 7;
 export const REPORTS_PER_DAY = 5;
 
-export const FARM_REASONS = ['dumped_on_followers', 'coordinated_pump', 'fake_engagement', 'alt_accounts', 'other'] as const;
+// Alt accounts are allowed (testing, friends sharing a device), so they're not a farming reason.
+export const FARM_REASONS = ['dumped_on_followers', 'coordinated_pump', 'fake_engagement', 'other'] as const;
 export type FarmReason = (typeof FARM_REASONS)[number];
 
 export type IdKind = 'privy' | 'wallet' | 'email' | 'x';
