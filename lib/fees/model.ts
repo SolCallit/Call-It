@@ -18,7 +18,7 @@ export type Mode = 'call' | 'buy' | 'sell';
 export const BUCKETS: { key: Bucket; label: string; call: number; buy: number; sell: number; note: string }[] = [
   { key: 'caller',   label: 'Callers',           call: 20, buy: 0,  sell: 0,  note: 'Buys from a call, once it holds 2X. Bought in: 20% up to 30%, plus up to +20% hold bonus after target (max 50%). No buy: 5%' },
   { key: 'referrer', label: 'Referrals',         call: 10, buy: 10, sell: 0,  note: 'Whoever invited the buyer, on every verified buy they make' },
-  { key: 'cashback', label: 'Trader cashback',   call: 10, buy: 10, sell: 0,  note: 'Back to the buyer, from the moment they qualify: 10% at 10,000 season points (everyone), 30% at 30,000 (Premium or a season top caller), 50% at 50,000 ($CALL stakers or Premium UltraMax). 25% max on buys through a call. Extra above 10% comes out of Treasury' },
+  { key: 'cashback', label: 'Trader cashback',   call: 10, buy: 10, sell: 0,  note: 'Back to the buyer, from the moment they qualify: 10% at 5,000 season points (everyone), 30% at 15,000 (Premium or a season top caller), 50% at 30,000 ($CALL stakers or Premium UltraMax). 25% max on buys through a call. Extra above 10% comes out of Treasury' },
   { key: 'buyback',  label: 'Buyback & burn',    call: 15, buy: 20, sell: 30, note: '$CALL bought and burned after launch' },
   { key: 'treasury', label: 'Treasury & growth', call: 45, buy: 60, sell: 70, note: 'Team, infra, product expansion. Hold bonuses come out of this slice on call buys' },
 ];
@@ -82,9 +82,10 @@ export const CASHBACK_PCT = BUCKETS.find((b) => b.key === 'cashback')!.buy;
 
 /**
  * Cashback tiers by SEASON points, each with who can reach it (Dec 2026):
- *  - 10,000 points: 10% for everyone
- *  - 30,000 points: 30% for Premium (any tier) or a season top caller
- *  - 50,000 points: 50% for $CALL stakers or Premium UltraMax
+ *  - 5,000 points: 10% for everyone
+ *  - 15,000 points: 30% for Premium (any tier) or a season top caller
+ *  - 30,000 points: 50% for $CALL stakers or Premium UltraMax
+ * Points only set the %; the money is always a share of the fees the buyer's own buys paid.
  * Someone above a tier they aren't eligible for gets the best tier they are eligible for.
  * Forward only: cashback is credited on buys made while you qualify. Buys before that earn nothing.
  * Budget: on a normal buy Callit's slice is referral 10 + buyback 20 + treasury 60, so 50% cashback fits.
@@ -94,9 +95,9 @@ export const CASHBACK_PCT = BUCKETS.find((b) => b.key === 'cashback')!.buy;
 export type CashbackElig = { premium?: boolean; ultramax?: boolean; staker?: boolean; topCaller?: boolean };
 export type CashbackTier = { pts: number; pct: number; who: 'all' | 'premium' | 'ultramax'; label: string };
 export const CASHBACK_TIERS: CashbackTier[] = [
-  { pts: 50000, pct: 50, who: 'ultramax', label: '$CALL stakers or Premium UltraMax' },
-  { pts: 30000, pct: 30, who: 'premium', label: 'Premium or a season top caller' },
-  { pts: 10000, pct: 10, who: 'all', label: 'Everyone' },
+  { pts: 30000, pct: 50, who: 'ultramax', label: '$CALL stakers or Premium UltraMax' },
+  { pts: 15000, pct: 30, who: 'premium', label: 'Premium or a season top caller' },
+  { pts: 5000, pct: 10, who: 'all', label: 'Everyone' },
 ];
 /** How many callers at the top of the season Callerboard count as "top callers" for the 30% tier. */
 export const TOP_CALLERS = () => num(process.env.CASHBACK_TOP_CALLERS, 10);
@@ -144,7 +145,7 @@ export const referralOn = () => process.env.REFERRALS !== '0';
 export const CREATOR = { windowDays: 7, minReal: 10, realMinAgeDays: 3, like: 1, reply: 2, repost: 3, perPostCap: 300 };
 export const creatorOn = () => process.env.CREATOR_POINTS !== '0';
 // 1,000 points = $1,000 traded at 10 pts per $10 (was 100 at the old 1-per-$10 rate: same unlock, new scale).
-export const cashbackMinPoints = () => num(process.env.CASHBACK_MIN_POINTS, 10000);
+export const cashbackMinPoints = () => num(process.env.CASHBACK_MIN_POINTS, 5000);
 
 /**
  * Points (server side, from verified facts only, so they can back real rewards):
