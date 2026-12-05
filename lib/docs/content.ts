@@ -103,6 +103,11 @@ SI Assistant (an AI that cross-checks, trades and pays only on your command), Pe
 - **Streak rewards:** bonus points for long call streaks, on top of the streak shown on your profile.
 - **Seasons:** each season gets its own theme, and ends with a recap card of your season (calls, best X, points, rank) you can share to X.
 
+**Next phase:**
+- **Crypto off switch:** turn off crypto entirely, or just the parts you don't want (Memes, Market, Perps and more), from Settings. Callit then hides every crypto feature and you keep the social side: posts, chat, communities.
+- **More social:** live streams, Spaces (live audio rooms), Stories and Reels.
+- **Products on Callit:** any product, crypto or not, can open an official account and post its news and updates on Random. Product accounts get a gold check: $1,500 for products, $3,000 for competing apps. Gold is optional on X; on Callit it's required for competitors who want to post here.
+
 ## Fees and where they go
 
 The trading fee is **1%** on swaps made through Callit (**0.8%** with Premium, **0.6%** with UltraMax), taken in the same transaction through Jupiter's referral program. Jupiter keeps 20% of it. Callit's 80% is split:
