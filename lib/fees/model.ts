@@ -150,7 +150,7 @@ export const cashbackMinPoints = () => num(process.env.CASHBACK_MIN_POINTS, 1000
  * Points (server side, from verified facts only, so they can back real rewards):
  * - trading: 10 points for every $10 of verified volume through Callit (buys and sells), up to 10,000 per trade
  * - call points only when the caller bought into their own call (Dec 2026), each step paid once and they add up:
- *   2X +100 · 5X +300 · 10X +500 (a 10X call earns 900 in total). No target bonus, nothing beyond 10X.
+ *   2X +100 · 5X +300 · 10X +500 · 25X +1,000 · 50X +2,500 · 100X +5,000 · 1,000X +25,000. No target bonus.
  * Fees make wash trading cost more than it earns back (cashback is a slice of the fee you paid).
  */
 export const POINTS = { perUsd: 1, perTradeCap: 10000, qualified: 100 };
@@ -179,11 +179,19 @@ export const feedbackPoints = () => Math.max(0, Math.round(num(process.env.FEEDB
 
 /**
  * Milestone points on top of the 2X step: a call earns each once, as its rolling-average X (peak_x, wick-proof)
- * climbs. Only callers who bought in. Totals: 2X = 100, 5X = 400, 10X+ = 900.
+ * climbs. Only callers who bought in. Running totals: 2X = 100, 5X = 400, 10X = 900, 25X = 1,900,
+ * 50X = 4,400, 100X = 9,400, 1,000X = 34,400. Points convert from a fixed season pool, so a huge runner
+ * takes a bigger slice of that pool but never costs Callit more.
+ * Tiers from 25X up also need the token's rolling-average MC to reach MOONSHOT_MIN_MC, so a caller
+ * can't farm them by pumping a dust-cap token they launched.
  */
 export const MILESTONES: { x: number; pts: number }[] = [
   { x: 5, pts: 300 },
   { x: 10, pts: 500 },
+  { x: 25, pts: 1000 },
+  { x: 50, pts: 2500 },
+  { x: 100, pts: 5000 },
+  { x: 1000, pts: 25000 },
 ];
 export const MOONSHOT_FROM_X = 25;
 export const moonshotMinMc = () => num(process.env.MOONSHOT_MIN_MC, 250_000);

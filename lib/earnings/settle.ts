@@ -1,6 +1,6 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { callerShare, followerInProfit, cashbackPct, seasonStart, CALLER_MIN_X, JUP_CUT, POINTS, MILESTONES } from '@/lib/fees/model';
+import { callerShare, followerInProfit, cashbackPct, seasonStart, CALLER_MIN_X, JUP_CUT, POINTS, MILESTONES, MOONSHOT_FROM_X, moonshotMinMc } from '@/lib/fees/model';
 import { premiumTiers, seasonTopCallers } from '@/lib/premium/server';
 
 /**
@@ -139,13 +139,15 @@ export async function awardPoints(db: SupabaseClient): Promise<number> {
     rows.push({ profile_id: c.profile_id, kind: 'call', amount: POINTS.qualified, ref: 'q:' + c.id, note: `$${c.token_sym || '?'} held 2X` });
   }
   // 5X and 10X steps. Runners can take weeks, so look back further than 3 days.
-  const { data: runs } = await db.from('posts').select('id, profile_id, token_sym, peak_x')
+  const { data: runs } = await db.from('posts').select('id, profile_id, token_sym, peak_x, entry_mc')
     .eq('kind', 'meme').is('deleted_at', null).not('buy_sig', 'is', null).gte('peak_x', MILESTONES[0].x)
     .gte('created_at', new Date(Date.now() - 120 * 864e5).toISOString()).limit(3000);
-  for (const c of (runs || []) as { id: string; profile_id: string; token_sym: string | null; peak_x: number }[]) {
-    const px = Number(c.peak_x);
+  const minMc = moonshotMinMc();
+  for (const c of (runs || []) as { id: string; profile_id: string; token_sym: string | null; peak_x: number; entry_mc: number | null }[]) {
+    const px = Number(c.peak_x), peakMc = Number(c.entry_mc || 0) * px;
     for (const m of MILESTONES) {
       if (px < m.x) break;
+      if (m.x >= MOONSHOT_FROM_X && !(peakMc >= minMc)) break;
       rows.push({ profile_id: c.profile_id, kind: 'call', amount: m.pts, ref: `m${m.x}:` + c.id, note: `$${c.token_sym || '?'} held ${m.x.toLocaleString('en-US')}X` });
     }
   }
