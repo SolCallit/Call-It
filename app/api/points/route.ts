@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { dbOrNull, maybeMe, json } from '@/lib/db/me';
-import { POINTS, cashbackMinPoints, feedbackPoints, CASHBACK_TIERS, CASHBACK_CALL_CAP, REFERRAL, CREATOR, creatorOn, seasonStart } from '@/lib/fees/model';
+import { premiumTiers, seasonTopCallers } from '@/lib/premium/server';
+import { POINTS, cashbackMinPoints, feedbackPoints, CASHBACK_TIERS, CASHBACK_CALL_CAP, cashbackPct, REFERRAL, CREATOR, creatorOn, seasonStart } from '@/lib/fees/model';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -39,7 +40,9 @@ export async function GET(req: Request) {
     const t0 = since.getTime(), s0 = seasonStart().getTime();
     const pts = add((r) => Date.parse(r.created_at) >= t0 && (creator ? r.kind === 'creator' : r.kind !== 'creator'));
     const season = add((r) => Date.parse(r.created_at) >= s0 && r.kind !== 'creator');
-    const tierRow = CASHBACK_TIERS.find((x) => season >= x.pts), tier = tierRow ? tierRow.pct : 0;
+    const [prem, top] = await Promise.all([premiumTiers(db, [me.id]), seasonTopCallers(db)]);
+    const pt = prem.get(me.id), elig = { premium: pt === 'premium', ultramax: pt === 'ultramax', topCaller: top.has(me.id) };
+    const tier = cashbackPct(season, false, elig);
     const next = [...CASHBACK_TIERS].reverse().find((x) => season < x.pts) || null;
     const at = board.findIndex((b) => b.handle === me.handle);
     mine = { pts, total: Math.floor(Number(tot) || 0), rank: at >= 0 ? at + 1 : null, season, tier, next, creator: add((r) => Date.parse(r.created_at) >= s0 && r.kind === 'creator') };

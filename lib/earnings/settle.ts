@@ -1,6 +1,7 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { callerShare, followerInProfit, cashbackPct, seasonStart, CALLER_MIN_X, JUP_CUT, POINTS, MILESTONES, MOONSHOT_FROM_X, moonshotMinMc } from '@/lib/fees/model';
+import { callerShare, followerInProfit, cashbackPct, seasonStart, CALLER_MIN_X, JUP_CUT, POINTS, MILESTONES } from '@/lib/fees/model';
+import { premiumTiers, seasonTopCallers } from '@/lib/premium/server';
 
 /**
  * Feeds this minute's MC readings into each call's rolling average (posts.x_avg / peak_x).
@@ -99,8 +100,14 @@ export async function creditCashback(db: SupabaseClient): Promise<{ credited: nu
   const { data: pts } = await db.from('points').select('profile_id, amount').in('profile_id', [...new Set(fresh.map((b) => b.profile_id))])
     .gte('created_at', seasonStart().toISOString()).neq('kind', 'creator').limit(50000);
   for (const r of (pts || []) as { profile_id: string; amount: number }[]) season.set(r.profile_id, (season.get(r.profile_id) || 0) + Number(r.amount));
+  // Higher tiers need Premium, UltraMax, staking or a season top-caller spot.
+  const buyers = [...new Set(fresh.map((b) => b.profile_id))];
+  const prem = await premiumTiers(db, buyers);
+  const top = await seasonTopCallers(db);
   const rows = fresh.map((b) => {
-    const pct = cashbackPct(season.get(b.profile_id) || 0, !!b.call_ref && /^[0-9a-f-]{36}$/i.test(b.call_ref));
+    const t = prem.get(b.profile_id);
+    const pct = cashbackPct(season.get(b.profile_id) || 0, !!b.call_ref && /^[0-9a-f-]{36}$/i.test(b.call_ref),
+      { premium: t === 'premium', ultramax: t === 'ultramax', topCaller: top.has(b.profile_id) });
     return {
       profile_id: b.profile_id, kind: 'cashback', call_id: null, tx_signature: 'cb:' + b.signature, bought_in: false,
       share_pct: pct, fee_usd: Number(b.fee_usd), usd: +(Number(b.fee_usd) * (1 - JUP_CUT) * (pct / 100)).toFixed(6),
@@ -125,28 +132,20 @@ export async function awardPoints(db: SupabaseClient): Promise<number> {
     const amt = Math.min(POINTS.perTradeCap, +(Number(t.usd_value) * POINTS.perUsd).toFixed(2));
     if (amt > 0) rows.push({ profile_id: t.profile_id, kind: 'trade', amount: amt, ref: 't:' + t.signature, note: t.kind });
   }
-  const { data: calls } = await db.from('posts').select('id, profile_id, token_sym, qualified_at, target_at')
-    .eq('kind', 'meme').is('deleted_at', null).not('qualified_at', 'is', null).gte('qualified_at', since).limit(2000);
-  for (const c of (calls || []) as { id: string; profile_id: string; token_sym: string | null; qualified_at: string; target_at: string | null }[]) {
+  // Call points only for callers who bought into their own call (buy_sig set).
+  const { data: calls } = await db.from('posts').select('id, profile_id, token_sym, qualified_at')
+    .eq('kind', 'meme').is('deleted_at', null).not('buy_sig', 'is', null).not('qualified_at', 'is', null).gte('qualified_at', since).limit(2000);
+  for (const c of (calls || []) as { id: string; profile_id: string; token_sym: string | null; qualified_at: string }[]) {
     rows.push({ profile_id: c.profile_id, kind: 'call', amount: POINTS.qualified, ref: 'q:' + c.id, note: `$${c.token_sym || '?'} held 2X` });
-    if (c.target_at) rows.push({ profile_id: c.profile_id, kind: 'call', amount: POINTS.target, ref: 'tg:' + c.id, note: `$${c.token_sym || '?'} hit target` });
   }
-  // Targets can be hit long after 2X: pick up recent target hits too.
-  const { data: tg } = await db.from('posts').select('id, profile_id, token_sym').eq('kind', 'meme').is('deleted_at', null)
-    .not('target_at', 'is', null).gte('target_at', since).limit(2000);
-  for (const c of (tg || []) as { id: string; profile_id: string; token_sym: string | null }[]) {
-    rows.push({ profile_id: c.profile_id, kind: 'call', amount: POINTS.target, ref: 'tg:' + c.id, note: `$${c.token_sym || '?'} hit target` });
-  }
-  // Milestone points (5X … 10,000X). Runners can take weeks, so look back further than 3 days.
-  const { data: runs } = await db.from('posts').select('id, profile_id, token_sym, peak_x, entry_mc')
-    .eq('kind', 'meme').is('deleted_at', null).gte('peak_x', MILESTONES[0].x)
+  // 5X and 10X steps. Runners can take weeks, so look back further than 3 days.
+  const { data: runs } = await db.from('posts').select('id, profile_id, token_sym, peak_x')
+    .eq('kind', 'meme').is('deleted_at', null).not('buy_sig', 'is', null).gte('peak_x', MILESTONES[0].x)
     .gte('created_at', new Date(Date.now() - 120 * 864e5).toISOString()).limit(3000);
-  const minMc = moonshotMinMc();
-  for (const c of (runs || []) as { id: string; profile_id: string; token_sym: string | null; peak_x: number; entry_mc: number | null }[]) {
-    const px = Number(c.peak_x), peakMc = Number(c.entry_mc || 0) * px;
+  for (const c of (runs || []) as { id: string; profile_id: string; token_sym: string | null; peak_x: number }[]) {
+    const px = Number(c.peak_x);
     for (const m of MILESTONES) {
       if (px < m.x) break;
-      if (m.x >= MOONSHOT_FROM_X && !(peakMc >= minMc)) break;
       rows.push({ profile_id: c.profile_id, kind: 'call', amount: m.pts, ref: `m${m.x}:` + c.id, note: `$${c.token_sym || '?'} held ${m.x.toLocaleString('en-US')}X` });
     }
   }

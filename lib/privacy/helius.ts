@@ -264,7 +264,7 @@ export async function gasInfo(): Promise<{ address: string } | null> {
 /** Callit's protocol fee on the Helius rail (USD, taken in SOL with the deposit). Null when it's switched off. */
 export type HeliusFee = { usd: number; sol: number; lamports: number; treasury: string } | null;
 export async function protocolFee(): Promise<HeliusFee> {
-  const r = await fetch('/api/privacy/hfee', { cache: 'no-store' }).catch(() => null);
+  const r = await fetch('/api/privacy/hfee', { cache: 'no-store', headers: await authHdr() }).catch(() => null);
   const j = r && r.ok ? ((await r.json().catch(() => null)) as { treasury?: string | null; usd?: number; lamports?: number } | null) : null;
   if (!j?.treasury || !(Number(j.lamports) > 0)) return null;
   return { usd: Number(j.usd) || 0, sol: Number(j.lamports) / 1e9, lamports: Number(j.lamports), treasury: j.treasury };
@@ -467,3 +467,8 @@ export function reportPrivateError(e: unknown, owner?: string) {
   })).catch(() => {});
 }
 export const SPONSORED_SEND = SPONSORED;
+
+/** Sends the sign-in token so Premium users get the fee waived. */
+async function authHdr(): Promise<Record<string, string>> {
+  try { const t = await (window as unknown as { CallitWallet?: { token?: () => Promise<string | null> } }).CallitWallet?.token?.(); return t ? { authorization: `Bearer ${t}` } : {}; } catch { return {}; }
+}

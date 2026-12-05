@@ -18,7 +18,7 @@ export type Mode = 'call' | 'buy' | 'sell';
 export const BUCKETS: { key: Bucket; label: string; call: number; buy: number; sell: number; note: string }[] = [
   { key: 'caller',   label: 'Callers',           call: 20, buy: 0,  sell: 0,  note: 'Buys from a call, once it holds 2X. Bought in: 20% up to 30%, plus up to +20% hold bonus after target (max 50%). No buy: 5%' },
   { key: 'referrer', label: 'Referrals',         call: 10, buy: 10, sell: 0,  note: 'Whoever invited the buyer, on every verified buy they make' },
-  { key: 'cashback', label: 'Trader cashback',   call: 10, buy: 10, sell: 0,  note: 'Back to the buyer: 10% from 1,000 season points, 30% from 10,000, 50% from 20,000 (25% max on buys through a call). Extra above 10% comes out of Treasury' },
+  { key: 'cashback', label: 'Trader cashback',   call: 10, buy: 10, sell: 0,  note: 'Back to the buyer, from the moment they qualify: 10% at 10,000 season points (everyone), 30% at 30,000 (Premium or a season top caller), 50% at 50,000 ($CALL stakers or Premium UltraMax). 25% max on buys through a call. Extra above 10% comes out of Treasury' },
   { key: 'buyback',  label: 'Buyback & burn',    call: 15, buy: 20, sell: 30, note: '$CALL bought and burned after launch' },
   { key: 'treasury', label: 'Treasury & growth', call: 45, buy: 60, sell: 70, note: 'Team, infra, product expansion. Hold bonuses come out of this slice on call buys' },
 ];
@@ -81,22 +81,32 @@ export function callerShare(xReached: number, boughtIn = true): number {
 export const CASHBACK_PCT = BUCKETS.find((b) => b.key === 'cashback')!.buy;
 
 /**
- * Cashback tiers by SEASON points (points don't reset on claim, only when a new season starts).
- * The rate is fixed when the buy is credited. Unlocking (CASHBACK_MIN_POINTS) works on all-time points,
- * so cashback you already earned never locks again in a new season.
+ * Cashback tiers by SEASON points, each with who can reach it (Dec 2026):
+ *  - 10,000 points: 10% for everyone
+ *  - 30,000 points: 30% for Premium (any tier) or a season top caller
+ *  - 50,000 points: 50% for $CALL stakers or Premium UltraMax
+ * Someone above a tier they aren't eligible for gets the best tier they are eligible for.
+ * Forward only: cashback is credited on buys made while you qualify. Buys before that earn nothing.
  * Budget: on a normal buy Callit's slice is referral 10 + buyback 20 + treasury 60, so 50% cashback fits.
  * On a buy through a call the caller can take up to 50% and buyback 15 + referral 10, so cashback there is
  * capped at CASHBACK_CALL_CAP (25%): Callit never pays out more than the fee it took.
  */
-export const CASHBACK_TIERS: { pts: number; pct: number }[] = [
-  { pts: 20000, pct: 50 },
-  { pts: 10000, pct: 30 },
-  { pts: 1000, pct: 10 },
+export type CashbackElig = { premium?: boolean; ultramax?: boolean; staker?: boolean; topCaller?: boolean };
+export type CashbackTier = { pts: number; pct: number; who: 'all' | 'premium' | 'ultramax'; label: string };
+export const CASHBACK_TIERS: CashbackTier[] = [
+  { pts: 50000, pct: 50, who: 'ultramax', label: '$CALL stakers or Premium UltraMax' },
+  { pts: 30000, pct: 30, who: 'premium', label: 'Premium or a season top caller' },
+  { pts: 10000, pct: 10, who: 'all', label: 'Everyone' },
 ];
+/** How many callers at the top of the season Callerboard count as "top callers" for the 30% tier. */
+export const TOP_CALLERS = () => num(process.env.CASHBACK_TOP_CALLERS, 10);
 export const CASHBACK_CALL_CAP = 25;
-export function cashbackPct(seasonPts: number, viaCall: boolean): number {
-  const t = CASHBACK_TIERS.find((x) => seasonPts >= x.pts);
-  const pct = t ? t.pct : CASHBACK_PCT; // under 1,000: still credited at 10%, unlocks at 1,000
+const tierOpen = (t: CashbackTier, e: CashbackElig) =>
+  t.who === 'all' || (t.who === 'premium' && !!(e.premium || e.ultramax || e.topCaller || e.staker)) || (t.who === 'ultramax' && !!(e.ultramax || e.staker));
+/** The cashback % for a buy right now. 0 = doesn't qualify yet (nothing is credited). */
+export function cashbackPct(seasonPts: number, viaCall: boolean, elig: CashbackElig = {}): number {
+  const t = CASHBACK_TIERS.find((x) => seasonPts >= x.pts && tierOpen(x, elig));
+  const pct = t ? t.pct : 0;
   return viaCall ? Math.min(pct, CASHBACK_CALL_CAP) : pct;
 }
 
@@ -134,36 +144,27 @@ export const referralOn = () => process.env.REFERRALS !== '0';
 export const CREATOR = { windowDays: 7, minReal: 10, realMinAgeDays: 3, like: 1, reply: 2, repost: 3, perPostCap: 300 };
 export const creatorOn = () => process.env.CREATOR_POINTS !== '0';
 // 1,000 points = $1,000 traded at 10 pts per $10 (was 100 at the old 1-per-$10 rate: same unlock, new scale).
-export const cashbackMinPoints = () => num(process.env.CASHBACK_MIN_POINTS, 1000);
+export const cashbackMinPoints = () => num(process.env.CASHBACK_MIN_POINTS, 10000);
 
 /**
  * Points (server side, from verified facts only, so they can back real rewards):
  * - trading: 10 points for every $10 of verified volume through Callit (buys and sells), up to 10,000 per trade
- * - a call that holds 2X: +50 · a call that hits the caller's target: +100
+ * - call points only when the caller bought into their own call (Dec 2026), each step paid once and they add up:
+ *   2X +100 · 5X +300 · 10X +500 (a 10X call earns 900 in total). No target bonus, nothing beyond 10X.
  * Fees make wash trading cost more than it earns back (cashback is a slice of the fee you paid).
  */
-export const POINTS = { perUsd: 1, perTradeCap: 10000, qualified: 50, target: 100 };
+export const POINTS = { perUsd: 1, perTradeCap: 10000, qualified: 100 };
 
 /** Points for a piece of tester feedback an admin marks as valid (FEEDBACK_POINTS, default 25). One award per report. */
 export const feedbackPoints = () => Math.max(0, Math.round(num(process.env.FEEDBACK_POINTS, 25)));
 
 /**
- * Milestone points: a call earns each tier once, as its rolling-average X (peak_x, wick-proof) climbs.
- * Money share stays capped (CALLER_CAP); runners are rewarded in points instead. Points convert from a
- * fixed season pool, so a 10,000X call takes a bigger slice of that pool but never costs Callit more.
- * 2X is POINTS.qualified above. Totals: 10X = 500, 100X = 5,750, 1,000X = 40,750, 10,000X = 140,750.
- * Tiers from 25X up also need the token's rolling-average MC to reach MOONSHOT_MIN_MC, so a caller
- * can't farm them by pumping a dust-cap token they launched.
+ * Milestone points on top of the 2X step: a call earns each once, as its rolling-average X (peak_x, wick-proof)
+ * climbs. Only callers who bought in. Totals: 2X = 100, 5X = 400, 10X+ = 900.
  */
 export const MILESTONES: { x: number; pts: number }[] = [
-  { x: 5, pts: 150 },
-  { x: 10, pts: 300 },
-  { x: 25, pts: 750 },
-  { x: 50, pts: 1500 },
-  { x: 100, pts: 3000 },
-  { x: 500, pts: 10000 },
-  { x: 1000, pts: 25000 },
-  { x: 10000, pts: 100000 },
+  { x: 5, pts: 300 },
+  { x: 10, pts: 500 },
 ];
 export const MOONSHOT_FROM_X = 25;
 export const moonshotMinMc = () => num(process.env.MOONSHOT_MIN_MC, 250_000);

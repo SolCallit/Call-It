@@ -189,7 +189,7 @@ const tok = (sym: string) => {
 export type CallitFee = { usd: number; sol: number; lamports: number; treasury: string } | null;
 export async function callitFee(): Promise<CallitFee> {
   const [f, c] = await Promise.all([
-    fetch('/api/privacy/fee', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null) as Promise<{ treasury: string | null; usd: number } | null>,
+    fetch('/api/privacy/fee', { cache: 'no-store', headers: await authHdr() }).then((r) => (r.ok ? r.json() : null)).catch(() => null) as Promise<{ treasury: string | null; usd: number } | null>,
     fetch('/api/privacy/relayer/config', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null) as Promise<{ prices?: { sol?: number } } | null>,
   ]);
   const price = Number(c?.prices?.sol);
@@ -303,4 +303,9 @@ export async function shieldAndSend(
 /** Forget the private balance key (sign-out or wallet switch). */
 export function resetPrivate() {
   SESSION = null;
+}
+
+/** Sends the sign-in token so Premium users get the fee waived. */
+async function authHdr(): Promise<Record<string, string>> {
+  try { const t = await (window as unknown as { CallitWallet?: { token?: () => Promise<string | null> } }).CallitWallet?.token?.(); return t ? { authorization: `Bearer ${t}` } : {}; } catch { return {}; }
 }

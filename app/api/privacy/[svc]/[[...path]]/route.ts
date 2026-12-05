@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { HELIUS_PRIVATE_BETA, HELIUS_PRIVATE_ON, PRIVATE_BETA, PRIVATE_ON, PC_RELAYER } from '@/lib/privacy/config';
+import { premiumOfReq } from '@/lib/premium/server';
 import { gasAddress, relayWithdrawal } from '@/lib/privacy/gas-server';
 import { solPrice } from '@/lib/payouts/payout';
 import { burst, clientIp } from '@/lib/ratelimit';
@@ -172,7 +173,8 @@ async function handle(req: NextRequest, ctx: { params: Promise<{ svc: string; pa
     // Off unless HELIUS_PRIVATE_FEE_USD is set above zero and a live SOL price exists.
     // (Field stays named `treasury` so clients already loaded keep working.)
     const t = ((await gasAddress()) || process.env.TREASURY_WALLET || '').trim();
-    const usd = Number(process.env.HELIUS_PRIVATE_FEE_USD ?? 0);
+    // Premium: no Callit fee on private withdraw.
+    const usd = (await premiumOfReq(req)) ? 0 : Number(process.env.HELIUS_PRIVATE_FEE_USD ?? 0);
     const ok = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(t) && Number.isFinite(usd) && usd > 0 && usd <= 5;
     const price = ok ? await solPrice().catch(() => null) : null;
     const lamports = ok && price ? Math.ceil((usd / price) * 1e9) : 0;
@@ -199,7 +201,7 @@ async function handle(req: NextRequest, ctx: { params: Promise<{ svc: string; pa
     // Callit's privacy fee, charged in SOL to the treasury when a user adds funds. Off if no treasury is set.
     const t = (process.env.TREASURY_WALLET || '').trim();
     // No Callit fee on Private Withdraw. Set PRIVATE_FEE_USD in Vercel to charge one.
-    const usd = Number(process.env.PRIVATE_FEE_USD ?? 0);
+    const usd = (await premiumOfReq(req)) ? 0 : Number(process.env.PRIVATE_FEE_USD ?? 0);
     return NextResponse.json(
       { treasury: /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(t) ? t : null, usd: Number.isFinite(usd) && usd > 0 ? usd : 0 },
       { headers: { 'cache-control': 'no-store' } },

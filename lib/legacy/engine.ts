@@ -48,11 +48,11 @@ const hue=s=>{let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))%360;return h};
 let PROF={};try{PROF=JSON.parse(localStorage.getItem('callit.profile')||'{}')||{}}catch(_){}
 const saveProf=()=>{try{localStorage.setItem('callit.profile',JSON.stringify(PROF));return true}catch(_){return false}};
 const avatar=(h,cls='')=>(h===S.me&&PROF.avatar||AVURL[h])?`<span class="av ${cls}" style="background:#0B1B27 url(${h===S.me&&PROF.avatar||AVURL[h]}) center/cover" role="img" aria-label="${esc(h)}"></span>`:`<span class="av ${cls}" style="background:hsl(${(hue(h)%70)+185} 52% 42%)">${esc(h.slice(0,2).toUpperCase())}</span>`;
-const isPrem=h=>h===S.me&&S.premium&&S.premium.until>Date.now();
+const isPrem=h=>h===S.me?!!(S.premium&&S.premium.until>Date.now()):!!(typeof PUB!=='undefined'&&PUB[h]&&PUB[h].premium_until&&Date.parse(PUB[h].premium_until)>Date.now());const premTier=h=>!isPrem(h)?null:h===S.me?S.premium.tier:PUB[h].premium_tier;
 /* Verified accounts: handles Callit vouches for (NEXT_PUBLIC_VERIFIED_HANDLES, comma separated) plus Callit itself. */
 const VERIFIED=new Set(['callit',...String(process.env.NEXT_PUBLIC_VERIFIED_HANDLES||'').toLowerCase().split(',').map(x=>x.trim().replace(/^@/,'')).filter(Boolean)]);
-const isVer=h=>VERIFIED.has(String(h||'').toLowerCase());
-const vbadge=h=>isVer(h)?`<span class="vb" title="Verified by Callit">${ic('verified',17)}</span>`:isPrem(h)?`<span class="vb" title="Callit Premium">${ic('verified',17)}</span>`:'';
+const GOLD=new Set(['callit','callitdotbuzz',...String(process.env.NEXT_PUBLIC_GOLD_HANDLES||'').toLowerCase().split(',').map(x=>x.trim().replace(/^@/,'')).filter(Boolean)]);const isGold=h=>GOLD.has(String(h||'').toLowerCase());const isVer=h=>isGold(h)||VERIFIED.has(String(h||'').toLowerCase());
+const vbadge=h=>isGold(h)?`<span class="vb gold" title="Official Callit account">${ic('verified',17)}</span>`:isVer(h)?`<span class="vb" title="Verified by Callit">${ic('verified',17)}</span>`:isPrem(h)?`<span class="vb${premTier(h)==='ultramax'?' ultra':''}" title="${premTier(h)==='ultramax'?'Premium UltraMax':'Callit Premium'}">${ic('verified',17)}</span>`:'';
 /* Your own banner comes from your saved profile; anyone else's from their public profile. */
 const bannerUrl=h=>{const u=h===S.me?PROF.banner:(typeof PUB!=='undefined'&&PUB[h]&&PUB[h].banner_url);return u&&/^(https:\/\/|data:image\/|blob:)/.test(u)?String(u).replace(/["'()\\\s]/g,encodeURIComponent):null};
 const bannerBg=h=>bannerUrl(h)?`background:#0B1B27 url(${bannerUrl(h)}) center/cover`:`background:linear-gradient(120deg,hsl(${(hue(h)%70)+185} 55% 26%),#0B1B27 70%),#0B1B27`;
@@ -1708,7 +1708,7 @@ function vPoints(){loadPts();const p=S.ptp||'month',d=PTB[p];if(p==='creator')re
   <h2>Top ${top} every month get paid.</h2><p>Not everyone qualifies. Anyone can. Trade on Callit, call runners, hit your targets.</p>
   <div class="ptsstat"><div><b class="num">${d&&d.me?d.me.pts.toLocaleString():'—'}</b><span>Your points this month</span></div><div><b class="num">${d&&d.me&&d.me.rank?'#'+d.me.rank:'—'}</b><span>Your rank</span></div><div><b class="num">${left==null?'—':left+'d'}</b><span>${d&&d.monthly&&d.monthly.on?'Until payout':'Season starts soon'}</span></div></div>
   ${d&&d.monthly&&!d.monthly.on?'<span class="ptssoon">Payouts switch on soon · points you earn now already count</span>':''}</section>`;
- const how=`<div class="ptshow">${[['swap','+10 pts','for every $10 you trade'],['market','+50 pts','call holds 2X'],['target','+100 pts','call hits target'],['people','+10 pts','per active invite'],['star',(d&&d.rules&&d.rules.feedback?'+'+d.rules.feedback:'+25')+' pts','valid feedback'],['wallet',d&&d.rules?d.rules.cashbackPoints.toLocaleString()+' pts':'1,000 pts','unlocks cashback']].map(([i,a,b])=>`<div><span>${ic(i,16)}</span><b>${a}</b><em>${b}</em></div>`).join('')}</div>`;
+ const how=`<div class="ptshow">${[['swap','+10 pts','for every $10 you trade'],['market','+100 pts','your call holds 2X'],['target','+300 / +500','at 5X / 10X'],['people','+10 pts','per active invite'],['star',(d&&d.rules&&d.rules.feedback?'+'+d.rules.feedback:'+25')+' pts','valid feedback'],['wallet',d&&d.rules?d.rules.cashbackPoints.toLocaleString()+' pts':'10,000 pts','unlocks cashback']].map(([i,a,b])=>`<div><span>${ic(i,16)}</span><b>${a}</b><em>${b}</em></div>`).join('')}</div>`;
  const seg=`<div class="pad lbhead"><span class="muted">${p==='month'?'This month, verified on-chain':'All time, verified on-chain'}</span><div class="seg">${[['month','This month'],['all','All time'],['creator','Creators']].map(([k,l])=>`<button class="${p===k?'on':''}" data-act="ptp" data-f="${k}">${l}</button>`).join('')}</div></div>`;
  const extra=ptsTier(d)+ptsRef();
  if(!d)return lbToggle()+hero+how+seg+'<div class="pad"><div class="chskel"></div><div class="chskel"></div><div class="chskel"></div></div>';
@@ -1937,7 +1937,7 @@ function vFeedback(){const fp=(PTB.month&&PTB.month.rules&&PTB.month.rules.feedb
   <h2>Good feedback gets paid in points.</h2><p>Tell us what broke, what confused you or what’s missing. Every piece the team marks valid earns <b>+${fp} points</b> on your account.</p>
   <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap"><button class="btn primary" data-act="feedback">${ic('pen',16)} Give feedback</button><button class="btn ghost" data-act="bugreport" data-f="security">${ic('lock',16)} Report a security issue</button></div></section>
  <div class="pad"><h3 class="psec" style="margin:6px 0 10px">How points work</h3></div>
- <div class="ptshow">${[['sprout','+'+fp+' pts','valid feedback'],['swap','+10 pts','for every $10 you trade'],['market','+50 pts','call holds 2X'],['target','+100 pts','call hits target']].map(([i,a,b])=>`<div><span>${ic(i,16)}</span><b>${a}</b><em>${b}</em></div>`).join('')}</div>
+ <div class="ptshow">${[['sprout','+'+fp+' pts','valid feedback'],['swap','+10 pts','for every $10 you trade'],['market','+100 pts','your call holds 2X'],['target','+300 / +500','at 5X / 10X']].map(([i,a,b])=>`<div><span>${ic(i,16)}</span><b>${a}</b><em>${b}</em></div>`).join('')}</div>
  <div class="pad"><p class="hint" style="line-height:1.55"><b>Points are a score, not money.</b> They put you on the Points board. The top of the month board gets paid when monthly rewards switch on, and points unlock buyer cashback. ${S.connected?'':'Sign in first so the points land on your account. '}One clear problem with the steps to see it beats ten vague lines.</p>
  <a class="btn ghost block" style="margin-top:12px" href="#/callerboard" data-act="lbv" data-f="points">See the Points board</a></div>`}
 /* Report a bug / security issue / idea. Saved for the team; admins read them under Admin › Reports. */
@@ -2037,7 +2037,7 @@ function vAbout(){return `<div class="prose"><div style="margin-bottom:18px">${s
  ].map(([i,t,d])=>`<div class="hp"><span class="hpi">${ic(i,18)}</span><div><b>${t}</b><p>${d}</p></div></div>`).join('')}</div>
  <b class="h2" style="display:block;margin:22px 0 10px">Points, cashback &amp; monthly rewards</b>
  <div class="howpay">${[
-  ['swap','Earn points','10 points for every $10 you trade on Callit, +50 when your call holds 2X, +100 when it hits your target. Only verified on-chain activity counts, so likes and alt accounts can’t farm points.'],
+  ['swap','Earn points','10 points for every $10 you trade on Callit. On calls you bought into: +100 at 2X, +300 at 5X, +500 at 10X. Only verified on-chain activity counts, so likes and alt accounts can’t farm points.'],
   ['wallet','Cashback for buyers','10% of Callit’s fee comes back to you on every buy. It unlocks once you reach 1,000 points and is paid with your earnings.'],
   ['crown','Monthly rewards','The top of the monthly Points board gets paid. The board resets to zero on the 1st of every month, so anyone who puts in the work can get in. Not everyone qualifies. Anyone can.'],
  ].map(([i,t,d])=>`<div class="hp"><span class="hpi">${ic(i,18)}</span><div><b>${t}</b><p>${d}</p></div></div>`).join('')}</div>
@@ -2773,7 +2773,7 @@ function withdrawModal(){if(!S.connected)return connectModal(()=>withdrawModal()
  pvCheck();
  /* Amount-first send screen: big centered amount, token + send-type pills, quick % chips. */
  const W={k:held[0]};let pfee=null;
- fetch('/api/privacy/fee',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{pfee=j&&j.usd>0?j.usd:0}).catch(()=>{});
+ API('/api/privacy/fee').then(j=>{pfee=j&&j.usd>0?j.usd:0}).catch(()=>{pfee=0});
  const room=k=>+maxOf(k,SEND_RESERVE)||0;
  modal('Withdraw','',`<div class="wd">
  <div class="wd-to"><label for="sa">To</label><input id="sa" placeholder="Paste a Solana address" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="button" class="wd-paste" id="spaste">Paste</button></div>
@@ -3381,24 +3381,28 @@ function vSettings(){const th=document.documentElement.dataset.theme||'system',c
   <button class="setrow" data-act="bugreport" data-f="idea">${ic('sprout',18)}<span class="grow"><b>Suggest a feature</b></span>${go}</button></section>
  ${S.connected?`<button class="btn ghost block setout" data-act="logout">${ic('logout',16)} Log out</button>`:''}</div>`}
 /* ---------- premium ---------- */
-const PLANS={monthly:{usd:8,label:'Monthly',per:'/month',days:30},yearly:{usd:80,label:'Yearly',per:'/year',days:365,save:'2 months free'}};
-const STAKE_AMT=50000;
-function vPremium(){const pl=S.plan||'yearly',P=PLANS[pl],via=S.payvia||'SOL',on=isPrem(S.me),amt=via==='SOL'?P.usd/T.SOL.price:P.usd;
- const ben=[['verified','Verified checkmark','A blue check on your profile, calls and replies.'],['promote','Boosted reach','Your calls get priority in For you and Community.'],['swap','Lower swap fees','Pay less on every buy and sell you make on Callit.'],['wallet','Bigger caller share','Earn a larger cut of fees on calls you bought into.'],['filter','Pro Trenches','Saved filter presets and alerts when new tokens match.'],['market','Early access','First in line for Perps and Predictions.']];
- return `<div class="prem"><div class="phero2"><span class="pbig">${ic('verified',44)}</span><h2>Callit Premium</h2><p>Get verified. Get seen. Get paid more.</p>
- ${on?`<div class="pactive">${ic('check',16)} Premium active until ${new Date(S.premium.until).toLocaleDateString()}</div>`:''}</div>
- <div class="pben">${ben.map(([i,t,d])=>`<div class="bcard"><span class="bic">${ic(i,20)}</span><div><b>${t}</b><span>${d}</span></div></div>`).join('')}</div>
+var PREM=null,PREM_BUSY=0;
+function loadPrem(force){if(PREM_BUSY||(!force&&PREM))return;PREM_BUSY=1;API('/api/premium').then(j=>{PREM=j;S.premium=j.me&&j.me.tier?{tier:j.me.tier,until:Date.parse(j.me.until)}:null}).catch(()=>{}).finally(()=>{PREM_BUSY=0;render()})}
+function vPremium(){if(!PREM){loadPrem();return `<div class="empty"><p>Loading…</p></div>`}
+ const tier=S.ptier||'premium',pl=S.plan||'monthly',via=S.payvia||'SOL',on=isPrem(S.me),mt=on?S.premium.tier:null;
+ const T0=PREM.plans.find(x=>x.tier===tier),P=T0.prices.find(x=>x.plan===pl),usd=P.usd,sp=PREM.solPrice||(T.SOL&&T.SOL.price)||0,amt=via==='SOL'?(sp?usd/sp:0):usd;
+ const ben=PREM.benefits.filter(b=>tier==='ultramax'||b.tier==='premium');
+ const tname=t=>t==='ultramax'?'Premium UltraMax':'Premium';
+ return `<div class="prem"><div class="phero2"><span class="pbig${tier==='ultramax'?' ultra':''}">${ic('verified',44)}</span><h2>Callit ${tname(tier)}</h2><p>${tier==='ultramax'?'Everything in Premium, plus the top cashback tier and every SI agent.':'Get verified. Pay less to stay private. Earn more cashback.'}</p>
+ ${on?`<div class="pactive">${ic('check',16)} ${tname(mt)} active until ${new Date(S.premium.until).toLocaleDateString()}</div>`:''}</div>
+ <div class="seg wide pplan ptier">${PREM.plans.map(x=>`<button class="${tier===x.tier?'on':''}" data-act="ptier" data-f="${x.tier}">${x.short}</button>`).join('')}</div>
+ <div class="pben">${tier==='ultramax'?`<div class="bcard"><span class="bic">${ic('verified',20)}</span><div><b>Everything in Premium</b><span>Blue check, no Callit fee on private withdraw, SI first.</span></div></div>`:''}${ben.filter(b=>tier==='premium'||b.tier==='ultramax').map(b=>`<div class="bcard"><span class="bic">${ic(b.icon,20)}</span><div><b>${esc(b.title)}${b.soon?' <span class="soonb">Soon</span>':''}</b><span>${esc(b.text)}</span></div></div>`).join('')}</div>
  <h3 class="psec">Choose how to get it</h3>
- <div class="seg wide pplan">${Object.entries(PLANS).map(([k,v])=>`<button class="${pl===k?'on':''}" data-act="plan" data-f="${k}">${v.label}${v.save?` <small>${v.save}</small>`:''}</button>`).join('')}</div>
+ <div class="seg wide pplan">${T0.prices.map(x=>`<button class="${pl===x.plan?'on':''}" data-act="plan" data-f="${x.plan}">${x.label}${x.save?` <small>${x.save}</small>`:''}</button>`).join('')}</div>
  <div class="popts">
-  <div class="popt on"><div class="poh"><span class="pradio"></span><div class="grow"><b>Pay from your Callit wallet</b><span class="hint">Renews ${pl==='yearly'?'yearly':'monthly'}. Cancel anytime.</span></div><div class="pprice num"><b>$${P.usd}</b><span>${P.per}</span></div></div>
-   <div class="pvia">${['SOL','USDC'].map(x=>`<button class="chip${via===x?' on':''}" style="--c:var(--hi)" data-act="payvia" data-f="${x}">${tokav(x)}${x}</button>`).join('')}<span class="hint num">${via==='SOL'?`≈ ${amt.toFixed(3)} SOL`:`${amt} USDC`} · Balance ${fmtAmt(S.bal[via]||0)} ${via}</span></div>
-   <button class="btn primary block" data-act="buyprem">${on?'Extend Premium':'Upgrade now'}</button></div>
-  <div class="popt"><div class="poh"><span class="pradio off"></span><div class="grow"><b>Stake $CALL</b><span class="hint">Stake ${fmtK(STAKE_AMT)} $CALL and keep Premium for as long as it stays staked. Your tokens stay yours.</span></div><span class="soonb">At launch</span></div>
-   <div class="pstake"><div><span>Stake</span><b class="num">${fmtK(STAKE_AMT)} $CALL</b></div><div><span>Minimum lock</span><b>30 days</b></div><div><span>Bonus</span><b>Staking rewards</b></div></div>
+  <div class="popt on"><div class="poh"><span class="pradio"></span><div class="grow"><b>Pay from your Callit wallet</b><span class="hint">${pl==='yearly'?'One payment covers a full year.':'One payment covers 30 days.'} Paying again extends it.</span></div><div class="pprice num"><b>$${usd}</b><span>${pl==='yearly'?'/year':'/month'}</span></div></div>
+   <div class="pvia">${['SOL','USDC'].map(x=>`<button class="chip${via===x?' on':''}" style="--c:var(--hi)" data-act="payvia" data-f="${x}">${tokav(x)}${x}</button>`).join('')}<span class="hint num">${via==='SOL'?(amt?`≈ ${amt.toFixed(4)} SOL`:'SOL price loading'):`${amt} USDC`} · Balance ${fmtAmt(S.bal[via]||0)} ${via}</span></div>
+   <button class="btn primary block" data-act="buyprem"${PREM.open?'':' disabled'}>${!PREM.open?'Payments open soon':on&&mt===tier?'Extend '+tname(tier):on?'Switch to '+tname(tier):'Get '+tname(tier)}</button></div>
+  <div class="popt"><div class="poh"><span class="pradio off"></span><div class="grow"><b>Stake $CALL</b><span class="hint">Keep Premium for as long as your $CALL stays staked. Stakers also unlock the 50% cashback tier. Your tokens stay yours.</span></div><span class="soonb">At launch</span></div>
+   <div class="pstake">${PREM.stake.map(o=>`<div><span>Stake $${o.usd.toLocaleString('en-US')} of $CALL</span><b>${tname(o.tier)}</b>${o.extra?`<small class="hint">${esc(o.extra)}</small>`:''}</div>`).join('')}</div>
    <button class="btn ghost block" data-act="stakewait">${S.stakeWait?'You\'re on the list':'Notify me at $CALL launch'}</button></div>
  </div>
- <p class="hint" style="text-align:center;margin:18px 0 0">Payments are signed from your own wallet. Premium never affects how call performance is measured.</p></div>`}
+ <p class="hint" style="text-align:center;margin:18px 0 0">You pay from your own wallet and every payment is checked on-chain. Premium never changes how call performance is measured.</p></div>`}
 
 /* ---------- full post ---------- */
 const REPLIES={};const RDRAFT={media:[]};
@@ -4059,7 +4063,7 @@ function rankChip(h){const t=tierOf(h),r=rankOf(h);
  <span class="rkpop" role="tooltip"><b>${ic('star',13,true)} ${t.name}${r?` · Leaderboard #${r}`:''}</b><span class="rkbar"><i style="width:${Math.max(4,t.pct)}%"></i></span><small>${t.next?`${t.xp.toLocaleString()} pts · ${t.need.toLocaleString()} to <b>${t.next}</b>`:`${t.xp.toLocaleString()} pts · top of the ladder`}</small>${r?'':'<small>10 calls to join the leaderboard</small>'}</span></button>`}
 function ranksModal(h){const t=tierOf(h);
  modal('Caller ranks',`${h===S.me?'You are':'@'+esc(h)+' is'} <b>${t.name}</b> with ${t.xp.toLocaleString()} points`,`<div class="ladder">${TIERS.map(([n,p],i)=>`<div class="lrow${i===t.i?' on':i<t.i?' done':''}"><span class="lstar t${i}">${ic('star',16,i<=t.i)}</span><b>${n}</b><span class="hint num">${p.toLocaleString()} pts</span>${i===t.i&&t.next?`<span class="rkbar sm"><i style="width:${Math.max(4,t.pct)}%"></i></span>`:''}</div>`).join('')}</div>
- <p class="hint" style="margin:14px 0 0;line-height:1.5">Points are verified on-chain activity: you earn 10 points for every $10 you trade on Callit, +50 when your call holds 2X and +100 when it hits your target. Valid feedback earns points too. Points unlock cashback and count toward monthly rewards and $CALL. The Callerboard ranks callers by win rate.</p>`)}
+ <p class="hint" style="margin:14px 0 0;line-height:1.5">Points are verified on-chain activity: you earn 10 points for every $10 you trade on Callit, and on calls you bought into, +100 at 2X, +300 at 5X and +500 at 10X. Valid feedback earns points too. Points unlock cashback and count toward monthly rewards and $CALL. The Callerboard ranks callers by win rate.</p>`)}
 
 /* ---------- PnL year to date + wallet balance (own profile and wallet) ---------- */
 function ytdSeries(){const now=new Date(),y0=new Date(now.getFullYear(),0,1).getTime(),cash=new Set([SOL_MINT,USDC_MINT]),P={};let realY=0,cost=0;const pts=[[y0,0]];
@@ -4236,7 +4240,7 @@ fees:['Fees & Rewards',[
  ['Trading fee',['Callit charges a small fee on swaps made through the app, taken by Jupiter’s referral system in the same transaction. The current standard rate is 1%, shown before you confirm. Premium members and, after launch, $CALL stakers get a lower rate.','Solana network fees (a fraction of a cent) and any priority tip you choose go to the network, not Callit.']],
  ['Where the fee goes',['Jupiter keeps 20% of the referral fee. Callit’s share is split between: callers (on other people’s buys from their calls), referrals, trader cashback, $CALL buyback and burn (after launch), and the treasury that pays for the team, infrastructure and growth.','Sell fees never go to callers, referrers or cashback.']],
  ['Caller rewards',['Callers earn on buys other people make through their calls once a call holds 2X. Earnings are paid automatically in SOL, usually within a minute of the call holding its target on a rolling-average market cap (a quick wick doesn’t count), or 2X if no target was set. Callers who bought in and held earn 20%, growing with higher multiples up to 30%. Callers who didn’t buy, or sold before their target, earn 5%. Your own buys never pay you. Farming or manipulation reduces or cancels rewards.','Reward rules may change, and rewards earned through abuse can be withheld.']],
- ['Points, cashback and monthly rewards',['Points come only from verified activity: 10 points for every $10 traded through Callit, +50 when your call holds 2X and +100 when it hits its target.','Buyers get 10% of Callit’s fee back on their buys as cashback, claimable once they have 100 points.','Monthly rewards pay the top of the monthly Points board once switched on. Monthly points reset on the 1st; lifetime points keep counting for ranks and cashback.']]]],
+ ['Points, cashback and monthly rewards',['Points come only from verified activity: 10 points for every $10 traded through Callit, and on calls you bought into, +100 at 2X, +300 at 5X and +500 at 10X.','Cashback starts once you qualify: 10% of Callit’s fee back on your buys at 10,000 season points, 30% at 30,000 for Premium or a season top caller, 50% at 50,000 for $CALL stakers or Premium UltraMax.','Monthly rewards pay the top of the monthly Points board once switched on. Monthly points reset on the 1st; lifetime points keep counting for ranks and cashback.']]]],
 rules:['Community Rules',[
  ['Keep it honest',['Disclose paid promotions. Sponsored content is always labelled and never counts toward rankings.','No fake calls, fake screenshots or misleading claims about tokens or people.']],
  ['Keep it safe',['No scams, phishing links, wallet drainers or "send me your seed phrase" requests. Callit staff will never DM you for keys or funds.','No harassment, threats, hate or doxxing.']],
@@ -4341,7 +4345,7 @@ function syncLanding(){const el=$('#landing');let exp=false;try{exp=sessionStora
  const show=!S.connected&&!exp&&!restoring;if(show&&el.hidden){el.innerHTML=landingHTML();el.hidden=false;tsMount(el)}else if(!show&&!el.hidden){el.hidden=true;el.innerHTML=''}
  document.body.classList.toggle('lock',show);hideBoot();gateSync()}
 setTimeout(accessCheck,400);
-try{S.premium=JSON.parse(localStorage.getItem('callit.premium')||'null')}catch(_){}
+
 if(!realAuth())try{const v=JSON.parse(localStorage.getItem('callit.session')||'null');if(v&&v.me){S.connected=true;S.addr=v.addr;S.me=v.me;C[S.me]=C[S.me]||{h:S.me,win:0,avg:0,calls:0,best:0,followers:0}}}catch(_){}
 
 /* ---------- scroll: the top board and the bottom tabs slide away while you scroll down, back on scroll up ---------- */
@@ -4391,7 +4395,7 @@ window.callitApplySession=(p,o={})=>{
   render();return}
  scopeLocal(ownerOf(p));
  try{localStorage.setItem('callit.lastProfile',JSON.stringify(p))}catch(_){}
- const first=!S.connected,prevAddr=S.addr;if(p.banned_at)setTimeout(()=>blockedSelf(),600);if(first)nextArtOnLogin();S.connected=true;S.profile=p;S.me=p.handle;S.addr=p.wallet_address||'';
+ const first=!S.connected,prevAddr=S.addr;setTimeout(()=>loadPrem(1),300);if(p.banned_at)setTimeout(()=>blockedSelf(),600);if(first)nextArtOnLogin();S.connected=true;S.profile=p;S.me=p.handle;S.addr=p.wallet_address||'';
  if(realAuth()&&S.addr!==prevAddr){S.bal={SOL:0};S.activity=[];S.chainTx=[];S.chainAt=0;S.balAt=0;for(const k in RAW)delete RAW[k];S.swap.amt=''}
  C[S.me]=C[S.me]||{h:S.me,win:0,avg:0,calls:0,best:0,followers:0};
  const owner=ownerOf(p);if(PROF._o!==owner)PROF={_o:owner};/* never show another account's picture, banner or bio */
@@ -4459,7 +4463,7 @@ document.addEventListener('click',e=>{
   dm:()=>{location.hash='#/messages/'+b.dataset.h},
   nread:()=>{const n=NOTIFS.find(x=>x.id==b.dataset.f);if(n){if(n.real&&n.unread&&window.CallitAuth&&window.CallitAuth.markRead)window.CallitAuth.markRead([n.id]);n.unread=0}closeModal();chrome(currentRoute())},
   nall:()=>{if(NOTIFS.some(n=>n.real&&n.unread)&&window.CallitAuth&&window.CallitAuth.markRead)window.CallitAuth.markRead('all');NOTIFS.forEach(n=>n.unread=0);toast('All caught up');render()},nt:()=>{S.nt=b.dataset.f;render()},
-  gopremium:()=>{location.hash='#/premium'},plan:()=>{S.plan=b.dataset.f;render()},payvia:()=>{S.payvia=b.dataset.f;render()},
+  gopremium:()=>{location.hash='#/premium'},plan:()=>{S.plan=b.dataset.f;render()},ptier:()=>{S.ptier=b.dataset.f;render()},payvia:()=>{S.payvia=b.dataset.f;render()},
   notify:()=>{const f=b.dataset.f;if(!S.connected)return connectModal();S.notifyOn=S.notifyOn||{};S.notifyOn[f]=1;if(f==='stake')S.stakeWait=true;try{localStorage.setItem('callit.notify',JSON.stringify(S.notifyOn))}catch(_){}toast(`We'll let you know when ${SOONF[f]||'it'} opens`);render()},
   astsend:()=>astSend(($('#astin')||{}).value),
   astnew:()=>{AST.msgs=[];AST.err='';render()},
@@ -4471,11 +4475,20 @@ document.addEventListener('click',e=>{
   siask:()=>{const k=b.dataset.t,t=T[k];if(!t)return;const a=parseFloat(String(($('#qin')||{}).value||'').replace(',','.'));if($('#qin'))closeModal();siAsk(b.dataset.side==='buy'&&a>0?`Cross-check this trade before I do it: buy ${a} SOL of $${t.sym} (${mintOf(k)})`:`Cross-check $${t.sym} for me (${mintOf(k)})`)},
   siapprove:()=>siApprove(b.dataset.id),sidecline:()=>siDecline(b.dataset.id),sifb:()=>siFb(b.dataset.id,+b.dataset.r),
   stakewait:()=>{if(!S.connected)return connectModal();S.stakeWait=true;toast('We\'ll let you know when $CALL staking opens');render()},
-  buyprem:()=>{if(!S.connected)return connectModal(()=>{location.hash='#/premium'});if(REALW())return toast('Premium payments open soon. Nothing was charged');const P=PLANS[S.plan||'yearly'],via=S.payvia||'SOL',amt=via==='SOL'?P.usd/T.SOL.price:P.usd;
-   if((S.bal[via]||0)<amt)return toast(`Not enough ${via}. You need ${via==='SOL'?amt.toFixed(3):amt} ${via}`);
-   modal('Confirm upgrade','',`<div class="list"><div class="li"><span class="grow">Plan</span><b>${P.label}</b></div><div class="li"><span class="grow">You pay</span><b class="num">${via==='SOL'?amt.toFixed(3):amt} ${via}</b></div><div class="li"><span class="grow">Renews</span><b>${new Date(Date.now()+P.days*864e5).toLocaleDateString()}</b></div></div><button class="btn primary block" id="pgo" style="margin-top:14px">Confirm and pay</button>`,
-    m=>$('#pgo',m).onclick=()=>{closeModal();txRun(`Callit Premium · ${P.label}`,()=>{S.bal[via]-=amt;const base=isPrem(S.me)?S.premium.until:Date.now();S.premium={plan:S.plan||'yearly',until:base+P.days*864e5};try{localStorage.setItem('callit.premium',JSON.stringify(S.premium))}catch(_){}
-     S.activity.unshift({k:'Sent',d:`${via==='SOL'?amt.toFixed(3):amt} ${via} for Callit Premium`,t:'Just now'});render();toast('Welcome to Premium ✓')})})},
+  buyprem:()=>{if(!S.connected)return connectModal(()=>{location.hash='#/premium'});if(!PREM||!PREM.open)return toast('Premium payments open soon');
+   const tier=S.ptier||'premium',pl=S.plan||'monthly',via=S.payvia||'SOL',P=PREM.plans.find(x=>x.tier===tier).prices.find(x=>x.plan===pl),usd=P.usd,sp=PREM.solPrice||(T.SOL&&T.SOL.price)||0;
+   if(via==='SOL'&&!sp)return toast('SOL price is loading. Try again in a moment');
+   const amt=via==='SOL'?+(usd/sp).toFixed(6):usd,name=tier==='ultramax'?'Premium UltraMax':'Premium';
+   if((S.bal[via]||0)<amt+(via==='SOL'?0.002:0))return toast(`Not enough ${via}. You need ${via==='SOL'?amt.toFixed(4):amt} ${via}${via==='SOL'?' plus a little for the network fee':''}`);
+   if(via==='USDC'&&(S.bal.SOL||0)<0.002)return toast('You need a little SOL (about 0.002) for the network fee');
+   const on=isPrem(S.me),same=on&&S.premium.tier===tier,from=same?S.premium.until:Date.now(),till=new Date(from+(pl==='yearly'?365:30)*864e5).toLocaleDateString();
+   modal(`Get ${name}`,'',`<div class="list"><div class="li"><span class="grow">Plan</span><b>${name} · ${P.label}</b></div><div class="li"><span class="grow">You pay</span><b class="num">${via==='SOL'?amt.toFixed(4):amt} ${via}</b></div><div class="li"><span class="grow">Active until</span><b>${till}</b></div>${on&&!same?`<div class="li"><span class="grow hint">Your current plan ends and ${name} starts now.</span></div>`:''}</div><button class="btn primary block" id="pgo" style="margin-top:14px">Confirm and pay</button>`,
+    m=>$('#pgo',m).onclick=()=>{closeModal();let base;try{base=via==='SOL'?toBaseUnits(amt,9):toBaseUnits(amt,6)}catch(err){return toast(err.message)}
+     realTx(`Callit ${name} · ${P.label}`,step=>doWithdraw({from:S.addr,to:PREM.treasury,mint:via==='SOL'?'SOL':USDC_MINT,amount:base},step).then(async r=>{
+      logTx({k:'Sent',kind:'withdraw',label:`${name} · ${P.label}`,signature:r.signature,in_mint:via==='SOL'?SOL_MINT:USDC_MINT,in_amount:amt,to_address:PREM.treasury,usd_value:usd});
+      step('Activating '+name+'…');const act=()=>API('/api/premium',{body:{tier,plan:pl,asset:via,signature:r.signature}});
+      let j;try{j=await act()}catch(e){await new Promise(z=>setTimeout(z,6000));j=await act()}
+      S.premium={tier:j.tier,until:Date.parse(j.until)};loadPrem(1);setTimeout(()=>toast(`Welcome to ${name} ✓`),400);return r.signature}))})},
   nf:()=>{S.nf=b.dataset.f;render()},newsx:()=>{location.hash='#/news'},
   ntab:()=>{S.ntab=b.dataset.f;render()},
   exportkey:()=>exportKeyModal(),
