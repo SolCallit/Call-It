@@ -4891,6 +4891,20 @@ if('ontouchstart' in window)(()=>{let y0=null,d=0,el=null;const top=()=>(window.
  const end=()=>{if(y0==null)return;const go=d>=96&&top();y0=null;if(!el)return;if(go){el.classList.add('spin');el.style.transform='translate(-50%,56px)';setTimeout(()=>location.reload(),220)}else{el.style.opacity=0;el.classList.remove('go')}};
  document.addEventListener('touchend',end,{passive:true});document.addEventListener('touchcancel',end,{passive:true})})();
 
+
+/* Scrollbars that appear while you scroll and fade out ~1s after (every column, the page, the chart panes),
+   plus arrow / Page keys scrolling the column under the mouse. Dec 5, 2026. */
+(()=>{const T=new WeakMap();let hov=null;
+ const on=el=>{const n=el===document||el===document.body?document.documentElement:el;if(!n||!n.classList)return;n.classList.add('sb-on');clearTimeout(T.get(n));T.set(n,setTimeout(()=>n.classList.remove('sb-on'),900))};
+ document.addEventListener('scroll',e=>on(e.target),{capture:true,passive:true});
+ const scroller=el=>{for(let n=el;n&&n!==document.body;n=n.parentElement){const cs=getComputedStyle(n);if(/(auto|scroll)/.test(cs.overflowY)&&n.scrollHeight>n.clientHeight+2)return n}return document.scrollingElement};
+ document.addEventListener('pointermove',e=>{hov=e.target},{passive:true});
+ document.addEventListener('keydown',e=>{if(e.defaultPrevented||e.ctrlKey||e.metaKey||e.altKey)return;const a=document.activeElement;
+  if(a&&(/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)||a.isContentEditable))return;if(document.querySelector('#modal .scrim,dialog[open]'))return;
+  const k=e.key,el=hov?scroller(hov):null;if(!el||el===document.scrollingElement&&!hov)return;
+  const h=el.clientHeight,d=k==='ArrowDown'?70:k==='ArrowUp'?-70:k==='PageDown'||(k===' '&&!e.shiftKey)?h*.9:k==='PageUp'||(k===' '&&e.shiftKey)?-h*.9:k==='Home'?-1e9:k==='End'?1e9:0;
+  if(!d)return;e.preventDefault();el.scrollBy({top:d,behavior:Math.abs(d)>=1e9?'auto':'smooth'})});})();
+
   // used by an inline handler in the reply box
   (window as any).drawRMedia = drawRMedia;
 }

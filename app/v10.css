@@ -1431,9 +1431,14 @@ html:has(body.lock){overflow:hidden}
 .tgin em{position:absolute;right:14px;top:50%;transform:translateY(-50%);font:800 15px/1 var(--display);font-style:normal;color:var(--muted);pointer-events:none}
 #cgh{display:block;min-height:16px;margin-top:4px}
 
-/* ---------- Dec 5: hidden scrollbars on every column (still scrolls by wheel, touch and keys) ---------- */
-html,body,*{scrollbar-width:none}
-html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:none;width:0;height:0}
+/* ---------- Dec 5: scrollbars on every column that show while scrolling and fade when idle ---------- */
+html,body,*{scrollbar-width:thin;scrollbar-color:transparent transparent}
+.sb-on{scrollbar-color:color-mix(in srgb,var(--muted) 60%,transparent) transparent}
+html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:block;width:7px;height:7px;background:transparent}
+*::-webkit-scrollbar-track{background:transparent}
+*::-webkit-scrollbar-thumb{background:transparent;border-radius:8px}
+*::-webkit-scrollbar-button{display:none;width:0;height:0}
+.sb-on::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--muted) 60%,transparent)}
 
 /* ---------- Dec 5: chart card with its own frame, toolbar as small raised pill buttons ---------- */
 .chcard{border:1.5px solid color-mix(in srgb,var(--hi) 38%,var(--line));border-radius:18px;
@@ -1453,3 +1458,11 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:non
 .cpm button{padding:3px 9px}
 .csep{width:2px;height:18px;margin:0 4px;border-radius:2px;background:var(--line)}
 .ctool .csrc{font-size:11.5px}
+
+/* Chart card never grows wider than its column; the toolbar scrolls inside it instead (DexScreener spilled out). */
+.chcard{min-width:0;max-width:100%}
+.ctool,.cbot{min-width:0;max-width:100%}
+.ctool .csrc{margin-left:auto}
+/* DexScreener switch stays pinned at the right end of the chart toolbar, fully visible; other buttons scroll under it. */
+.ctool .csrc{position:sticky;right:0;z-index:2;flex:none;box-shadow:-10px 0 10px -2px var(--bg),0 2px 0 var(--line)}
+.ctool{padding-right:8px}
