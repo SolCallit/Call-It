@@ -15,6 +15,10 @@ import { dailyCount } from '@/lib/ratelimit';
 
 const USDC = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
 const USDT = 'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB';
+/** SOL and stablecoins are the quote side of every pool: decoding them from balance changes gives nonsense
+ *  (SOL showed $68 and a $70B wick). Their charts come from GeckoTerminal only. */
+const QUOTES = new Set([SOL_MINT, USDC, USDT]);
+export const ownIndexable = (mint: string) => !QUOTES.has(mint);
 const KEEP_MS = 3 * 864e5;
 const BACKFILL = 300;
 const SYNC_GAP_MS = 3000;
@@ -107,7 +111,7 @@ export function decodeSwap(tx: ParsedTx, mint: string, sol: number): Swap | null
 
 /** Pull new swaps for a pool into the table. Throttled per pool; concurrent callers share one run. */
 export async function syncPool(pool: string, mint: string): Promise<boolean> {
-  if (Date.now() < offUntil) return false;
+  if (!ownIndexable(mint) || Date.now() < offUntil) return false;
   const db = supabaseAdmin();
   if (!db || !/helius-rpc|api-key=/.test(rpcUrl())) { offUntil = Date.now() + 60_000; return false; }
   const last = lastSync.get(pool) || 0;
@@ -169,6 +173,7 @@ export async function isIndexed(pool: string): Promise<boolean> {
 /** Recent swaps on a pool, oldest first. null = indexer unavailable (caller falls back to GeckoTerminal).
  *  wait=false: answer from what's already stored right away and leave syncing to the caller (background). */
 export async function poolSwaps(pool: string, mint: string, sinceMs: number, limit = 5000, wait = true): Promise<Swap[] | null> {
+  if (!ownIndexable(mint)) return null;
   // A failed sync (rate limit) still serves what's stored: a slightly old chart beats an empty one.
   if (wait && !(await syncPool(pool, mint)) && !(await isIndexed(pool))) return null;
   const db = supabaseAdmin();
@@ -179,17 +184,31 @@ export async function poolSwaps(pool: string, mint: string, sinceMs: number, lim
   return (data || []).map((r) => ({ sig: r.sig, t: Date.parse(r.t), side: r.side, px: Number(r.px), usd: Number(r.usd), amt: Number(r.amt), who: r.who })).reverse();
 }
 
-/** OHLCV candles [unixSeconds, o, h, l, c, volumeUsd] from swaps, oldest first. Drops one-off price outliers. */
+/** OHLCV candles [unixSeconds, o, h, l, c, volumeUsd] from swaps, oldest first. Drops mis-decoded prices:
+ *  a swap more than 4x off the median of the last few good swaps is noise, unless the next two swaps agree
+ *  with it (then it's a real move and the chart follows). One bad decode used to draw a $70B wick. */
 export function toCandles(sw: Swap[], bucketSec: number): number[][] {
   const out: number[][] = [];
-  let ref = 0;
+  const good: number[] = [];
+  const med = () => { const a = [...good].sort((x, y) => x - y); return a[a.length >> 1]; };
+  const far = (p: number, r: number) => !(p > 0) || p > r * 4 || p < r / 4;
   for (let i = 0; i < sw.length; i++) {
     const s = sw[i];
-    // A swap more than 3x off the running price on both sides of it is a mis-decode (multi-hop noise), not a move.
-    const far = (p: number) => p > ref * 3 || p < ref / 3;
-    const nx = sw[i + 1]?.px;
-    if (ref > 0 && far(s.px) && nx != null && !far(nx)) continue;
-    ref = s.px;
+    if (!(s.px > 0) || !Number.isFinite(s.px)) continue;
+    if (good.length < 3) {
+      // Not enough history yet: the first swaps must agree with what comes right after them.
+      const a = sw[i + 1]?.px, b = sw[i + 2]?.px;
+      if (a != null && b != null && far(s.px, a) && far(s.px, b) && !far(a, b)) continue;
+    } else {
+      const r = med();
+      if (far(s.px, r)) {
+        const a = sw[i + 1]?.px, b = sw[i + 2]?.px;
+        const confirmed = a != null && b != null && !far(a, s.px) && !far(b, s.px);
+        if (!confirmed) continue;
+        good.length = 0; // a confirmed move: restart the reference at the new level
+      }
+    }
+    good.push(s.px); if (good.length > 7) good.shift();
     const b = Math.floor(s.t / 1000 / bucketSec) * bucketSec;
     const c = out[out.length - 1];
     if (c && c[0] === b) { c[2] = Math.max(c[2], s.px); c[3] = Math.min(c[3], s.px); c[4] = s.px; c[5] += s.usd; }
