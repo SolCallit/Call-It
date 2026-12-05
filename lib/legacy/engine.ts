@@ -15,6 +15,7 @@ import { guardPublic } from '@/lib/chat/guard';
 import { PRIVATE_ON, PRIVATE_BETA, PRIVATE_TOKENS, HELIUS_PRIVATE_ON, HELIUS_PRIVATE_BETA, PRIVATE_SWAP_SOON } from '@/lib/privacy/config';
 import { walletArt, artSeed, nextArtOnLogin } from '@/lib/legacy/art';
 import { initCalls, listenForCalls, startCall, joinCall, activeCallId, CALL_ICONS } from '@/lib/chat/callClient';
+import { perksOf } from '@/lib/premium/perks';
 
 let booted = false;
 
@@ -523,6 +524,7 @@ function moreSheet(h,k){const me=h===S.me,mu=S.muted.has(h),bl=S.blocked.has(h),
   <a class="ashead" href="#/profile/${esc(h)}" data-act="close">${avatar(h,'md')}<span class="grow"><b>${esc(nameOf(h))}</b>${vbadge(h)}<small>@${esc(h)} · ${stats}</small></span>${ic('chev',16)}</a>
   <div class="asgroup">${row('shprof','link',me?'Share your profile':`Share @${esc(h)}’s profile`,'Copy the link or post a card')}${k?row('cplink','copy','Copy link to post',''):''}${k?row('share','share','Share this post','Card, image or link'):''}</div>
   ${me?'':`<div class="asgroup">${row('addlist','list',inL?`In ${inL} list${inL>1?'s':''}`:'Add to list','Group callers you want to keep an eye on','chev')}${row('mute','mute',mu?`Unmute @${esc(h)}`:`Mute @${esc(h)}`,mu?'Show their posts in your feeds again':'Hide their posts. They won’t know')}${row('block','block',bl?`Unblock @${esc(h)}`:`Block @${esc(h)}`,bl?'Let them show up again':'Hide them everywhere and unfollow','danger')}${row('farmrep','shield',`Report @${esc(h)} for farming`,'Dumping on followers, pumps, fake engagement','danger')}</div>`}
+  ${k&&me&&k.srv&&k.kind==='meme'?`<div class="asgroup">${(S.profile&&S.profile.pinned_post)===k.id?row('pincall','pin','Unpin from profile','Show your posts in order again'):row('pincall','pin','Pin to your profile',PERK().pinnedCall?'Shows first on your profile':'Premium · shows first on your profile')}</div>`:''}
   ${k&&me&&k.srv?`<div class="asgroup">${row('delpost','trash','Delete post','This can’t be undone','danger')}</div>`:''}
   <button class="btn ghost block ascancel" data-act="close">Cancel</button></div></div>`;
  requestAnimationFrame(()=>{const s=$('#modal .asheet');s&&s.classList.add('in')})}
@@ -1322,7 +1324,7 @@ window.callitIdentityBlocked=()=>modal('Can’t sign up with this account','This
 function vReports(){if(BUGS.err==='migration')return `<div class="rdnote"><b>Run the bug reports SQL</b> in Supabase to start collecting reports.</div>`;if(BUGS.err)return `<div class="empty"><p>${esc(BUGS.err)}</p></div>`;if(!BUGS.d){loadBugs();return `<div class="empty"><p>Loading…</p></div>`}
  if(!BUGS.d.length)return `<div class="empty"><p>No reports yet.</p></div>`;
  const KL={bug:'Bug',security:'Security',idea:'Idea'};
- return `<div class="tablewrap"><table><thead><tr><th>When</th><th>Type</th><th>From</th><th>Report</th><th>Screen</th><th>Points</th></tr></thead><tbody>${BUGS.d.map(r=>`<tr title="${esc(r.user_agent||'')}"><td>${agoT(r.created_at)}</td><td><span class="akind ${r.kind==='security'?'sell':r.kind==='idea'?'buy':'swap'}">${/^Tester feedback/.test(r.body||'')?'Feedback':KL[r.kind]||esc(r.kind)}</span></td><td>${r.handle?`<a href="#/profile/${esc(r.handle)}">@${esc(r.handle)}</a>`:'<span class="muted">guest</span>'}${r.contact?`<div class="hint">${esc(r.contact)}</div>`:''}</td><td style="white-space:pre-wrap;min-width:240px">${esc(r.body)}</td><td class="hint">${esc(r.page||'')}</td><td>${r.awarded!=null?`<span class="akind buy">+${r.awarded} pts</span>`:r.handle?`<button class="btn sm primary" data-act="fbvalid" data-f="${r.id}">Valid +${BUGS.pts||25}</button>`:'<span class="muted">guest</span>'}</td></tr>`).join('')}</tbody></table></div>
+ return `<div class="tablewrap"><table><thead><tr><th>When</th><th>Type</th><th>From</th><th>Report</th><th>Screen</th><th>Points</th></tr></thead><tbody>${BUGS.d.map(r=>`<tr title="${esc(r.user_agent||'')}"><td>${agoT(r.created_at)}</td><td><span class="akind ${r.kind==='security'?'sell':r.kind==='idea'?'buy':'swap'}">${/^Tester feedback/.test(r.body||'')?'Feedback':KL[r.kind]||esc(r.kind)}</span></td><td>${r.handle?`<a href="#/profile/${esc(r.handle)}">@${esc(r.handle)}</a>`:'<span class="muted">guest</span>'}${r.tier?`<span class="akind buy" style="margin-left:6px">${r.tier==='ultramax'?'UltraMax':'Premium'}</span>`:''}${r.contact?`<div class="hint">${esc(r.contact)}</div>`:''}</td><td style="white-space:pre-wrap;min-width:240px">${esc(r.body)}</td><td class="hint">${esc(r.page||'')}</td><td>${r.awarded!=null?`<span class="akind buy">+${r.awarded} pts</span>`:r.handle?`<button class="btn sm primary" data-act="fbvalid" data-f="${r.id}">Valid +${BUGS.pts||25}</button>`:'<span class="muted">guest</span>'}</td></tr>`).join('')}</tbody></table></div>
  <p class="hint pad">“Valid” credits the sender’s account with points, once per report. Guests can’t be credited.</p>`}
 const big2=(l,v,sub)=>`<div class="rdstat"><span>${l}</span><b class="num">${v}</b>${sub?`<small>${sub}</small>`:''}</div>`;
 function adminPing(){if(S.admin!=null||!realAuth()||!S.connected)return;S.admin=false;API('/api/admin/overview?ping=1').then(()=>{S.admin=true;if(currentRoute()==='you')render()})
@@ -1571,7 +1573,7 @@ setInterval(()=>{if(currentRoute()==='token'&&!document.hidden)tnavLbl()},2000);
 function trdAges(){document.querySelectorAll('#trdbody [data-ts]').forEach(e=>e.textContent=agoTxt(+e.dataset.ts));
  const l=document.getElementById('trdlive');if(l){const stale=!TRD.ok||Date.now()-TRD.ok>8000;l.classList.toggle('stale',stale);const s=l.querySelector('span');if(s)s.textContent=stale?'Reconnecting':'Live'}}
 function trdTick(){const b=document.getElementById('trdbody'),t=T[TRD.key];if(!b||!t){trdStop();return}
- if(!t.pool||!b.offsetParent||TRD.busy||Date.now()-(TRD.last||0)<2000){trdAges();return}
+ if(!t.pool||!b.offsetParent||TRD.busy||Date.now()-(TRD.last||0)<(PERK().liveSpeed>1?1000:2000)){trdAges();return}
  TRD.busy=1;TRD.last=Date.now();const mint=t.mint||t.key;
  fetch(`/api/market/trades?pool=${encodeURIComponent(t.pool)}&mint=${encodeURIComponent(mint)}`).then(r=>r.ok?r.json():null).then(j=>{
   if(!j||!Array.isArray(j.trades))return;TRD.ok=Date.now();const now=Date.now(),mcNow=mcap(t),pNow=t.price;
@@ -1781,8 +1783,8 @@ function dailyBody(d){const run=d.day,done=i=>i<run||(i===run&&d.checkedIn);
   :`<button class="btn primary wide dlybtn" data-act="dchk">Check in · +${run*d.base} pts</button>`;
  const go={trade:'#/market',buycall:'#/home',call:''};
  const quests=d.quests.map(q=>`<div class="dlyq${q.claimed?' claimed':''}"><span class="dlyqi">${ic(q.icon,16)}</span><span class="grow"><b>${esc(q.title)}</b><small class="num">+${q.pts} pts</small></span>${q.claimed?`<span class="dlyok">${ic('check',14)} Claimed</span>`:q.done?`<button class="btn sm primary" data-act="dclaim" data-f="${q.id}">Claim</button>`:q.id==='call'?`<button class="btn sm ghost" data-act="newcall">Go</button>`:`<a class="btn sm ghost" href="${go[q.id]}" data-act="close">Go</a>`}</div>`).join('');
- return `<div class="dly">${strip}${cta}<div class="dlyqh"><b>Daily quests</b><small class="muted">Reset at ${esc(reset)}</small></div>${quests}
-  <p class="hint">Miss a day and your streak starts again at day 1. Check-in and quest points count toward rewards and cashback tiers, not the Callerboard rank.</p></div>`}
+ return `<div class="dly">${strip}${d.shield&&d.shield.saves?`<div class="dlyshield">${ic('lock',15)}<span>Your streak shield covers yesterday. Check in to keep day ${run}.</span></div>`:''}${cta}<div class="dlyqh"><b>Daily quests</b><small class="muted">Reset at ${esc(reset)}</small></div>${quests}
+  <p class="hint">${d.shield&&d.shield.has?(d.shield.ready?'Premium streak shield ready: one missed day a week won’t reset you. ':'Streak shield used this week. '):''}Miss a day and your streak starts again at day 1. Check-in and quest points count toward rewards and cashback tiers, not the Callerboard rank.</p></div>`}
 function dailyModal(){const d=DLY;if(!d)return API('/api/daily').then(j=>{if(j&&!j.error){DLY=j;dailyModal()}}).catch(()=>toast('Couldn’t load your check-in'));
  modal('Daily check-in',d.checkedIn?`Day ${d.day} done. See you tomorrow.`:`Day ${d.day} of ${d.days}. Keep the streak going.`,dailyBody(d))}
 function dailyAct(body){return API('/api/daily',{method:'POST',body}).then(j=>{if(j&&j.today)DLY=j;if(j&&j.earned){toast(`+${j.earned} pts`);if(S.me)SPTS[S.me]=(SPTS[S.me]||0)+j.earned}if(document.querySelector('#modal .modal'))dailyModal()}).catch(e=>toast(e.message||'Try again'))}
@@ -2025,6 +2027,10 @@ function featsOf(h){const f=FEATS[h];if(f&&(f.busy||Date.now()-f.at<6e4))return 
  fetch('/api/profile?feats='+encodeURIComponent(h)).then(r=>r.json()).then(d=>{FEATS[h]={at:Date.now(),d};if(currentRoute()==='profile')render()}).catch(()=>{FEATS[h]={at:Date.now(),d:f&&f.d}});return f&&f.d}
 function featsRow(h){const d=featsOf(h);if(!d||(!d.streak&&!(d.titles||[]).length))return '';
  return `<div class="ptitles">${d.streak?`<span class="pstreak" title="Best: ${d.bestStreak} days">🔥 ${d.streak}-day call streak</span>`:''}${(d.titles||[]).map(t=>`<span class="ptitle" title="${esc(t.how)}">${ic(t.icon,13)} ${esc(t.name)}</span>`).join('')}</div>`}
+/* Premium: a pinned call shows first on the profile. */
+function pinOf(h,me){const pr=me?S.profile:PUB[h];return pr&&pr.pinned_post?String(pr.pinned_post):null}
+function profPosts(h,me,mine){const pin=pinOf(h,me),k=pin&&mine.find(x=>String(x.id)===pin);
+ const ph=k?post(k):'';if(!ph)return mine.map(post).join('');return `<div class="pinlbl">${ic('pin',13)} Pinned call</div>`+ph+mine.filter(x=>x!==k).map(post).join('')}
 function vProfile(h){if(!h&&S.connected)h=S.me;if(h&&h===S.me&&realAuth()&&Date.now()-MEAT>15000){MEAT=Date.now();setTimeout(loadMe,0)}if(h&&!C[h]&&/^[A-Za-z0-9_]{1,30}$/.test(h)){C[h]={h,win:0,avg:0,calls:0,best:0,followers:0,real:1}}if(h&&h!==S.me&&!PUB[h])loadPub(h);const c=C[h];
  if(!c)return `<div class="empty"><b class="h2">Your profile</b><p>Connect a wallet to create your caller profile and start building a track record.</p><button class="btn primary" data-act="connect">Connect wallet</button></div>`;
  if(S.ptabFor!==h){S.ptab='calls';S.ptabFor=h}
@@ -2041,7 +2047,7 @@ function vProfile(h){if(!h&&S.connected)h=S.me;if(h&&h===S.me&&realAuth()&&Date.
  <div class="pdash">${me?ytdCard():''}
  <div class="pstats p6 num">${(()=>{const st=statsOf(h);return `<div><span>All-time PnL</span><b class="${st.n?(st.pnl>=0?'up':'down'):''}">${st.n?money(st.pnl):'—'}</b></div><div><span>Volume</span><b>${st.vol?fmtUsd(st.vol):'—'}</b></div>`})()}<div><span>Win rate</span><b>${c.calls?c.win+'%':'—'}</b></div><div><span>Avg return</span><b>${c.calls?fmtPct(c.avg):'—'}</b></div><div><span>Calls</span><b>${c.calls}</b></div><div><span>Best call</span><b>${c.best?fmtPct(c.best):'—'}</b></div></div></div></div>
  <div class="tabs" style="position:static">${[['calls','Calls'],['holdings','Holdings'],['activity','Activity']].map(([k,l])=>`<button class="${(S.ptab||'calls')===k?'on':''}" data-act="ptab" data-f="${k}">${l}</button>`).join('')}</div>
- <div id="feed">${ptabBody(h,me)||mine.map(post).join('')||`<div class="empty"><b>No calls yet</b>${me?'<p>Your calls and their performance show up here.</p><button class="btn primary" data-act="newcall">Make a call</button>':''}</div>`}</div>`}
+ <div id="feed">${ptabBody(h,me)||profPosts(h,me,mine)||`<div class="empty"><b>No calls yet</b>${me?'<p>Your calls and their performance show up here.</p><button class="btn primary" data-act="newcall">Make a call</button>':''}</div>`}</div>`}
 
 /* Caller card: a dark tech card per caller (React Bits Electric Border + Letter Glitch, see components/fx). Rank sets the current. */
 function techCallerCard(h,nm){const c=C[h]||{},r=rankOf(h),t=tierOf(h),av=(h===S.me&&PROF.avatar)||AVURL[h]||'';
@@ -2353,7 +2359,7 @@ function mountLiveChart(){const el=$('#lchart');if(!el)return;const t=T[el.datas
  if(!LCHART&&unparkChart(chartWant(t.key)))return;
  const msg=$('#lchartmsg'),want=t.key+'|'+S.ltf+'|'+S.lmode;el.dataset.want=want;el.dataset.park=chartWant(t.key);
  chartMod().then(({mountChart})=>{if(!el.isConnected||el.dataset.want!==want||LCHART)return;
- LCHART=mountChart(el,{pool:t.pool,mint:t.key,sym:t.sym,mode:S.lmode,tf:S.ltf,factor:S.lmode==='mc'&&t.supply?t.supply:1,
+ LCHART=mountChart(el,{pool:t.pool,mint:t.key,sym:t.sym,mode:S.lmode,tf:S.ltf,speed:PERK().liveSpeed,factor:S.lmode==='mc'&&t.supply?t.supply:1,
   onState:st=>{if(st==='error'&&chartFallback(t))return;if(!msg)return;msg.hidden=st==='ok';msg.textContent=st==='loading'?'Loading chart…':st==='empty'?'No trades in this timeframe yet.':'Chart is unavailable right now.'}});
  LCHART.overlay(chartOverlay(t.key))}).catch(()=>{if(chartFallback(t))return;if(msg){msg.hidden=false;msg.textContent='Chart is unavailable right now.'}})}
 /* Our candles come from GeckoTerminal. When it has nothing for this pool (or is rate-limiting us), show DexScreener's chart instead of an error. */
@@ -3425,7 +3431,7 @@ function vPremium(){if(!PREM){loadPrem();return `<div class="empty"><p>Loading�
  return `<div class="prem"><div class="phero2"><span class="pbig${tier==='ultramax'?' ultra':''}">${ic('verified',44)}</span><h2>Callit ${tname(tier)}</h2><p>${tier==='ultramax'?'Everything in Premium, plus the top cashback tier and every SI agent.':'Get verified. Pay less to stay private. Earn more cashback.'}</p>
  ${on?`<div class="pactive">${ic('check',16)} ${tname(mt)} active until ${new Date(S.premium.until).toLocaleDateString()}</div>`:''}</div>
  <div class="seg wide pplan ptier">${PREM.plans.map(x=>`<button class="${tier===x.tier?'on':''}" data-act="ptier" data-f="${x.tier}">${x.short}</button>`).join('')}</div>
- <div class="pben">${tier==='ultramax'?`<div class="bcard"><span class="bic">${ic('verified',20)}</span><div><b>Everything in Premium</b><span>Blue check, no Callit fee on private withdraw, SI first.</span></div></div>`:''}${ben.filter(b=>tier==='premium'||b.tier==='ultramax').map(b=>`<div class="bcard"><span class="bic">${ic(b.icon,20)}</span><div><b>${esc(b.title)}${b.soon?' <span class="soonb">Soon</span>':''}</b><span>${esc(b.text)}</span></div></div>`).join('')}</div>
+ <div class="pben">${tier==='ultramax'?`<div class="bcard"><span class="bic">${ic('verified',20)}</span><div><b>Everything in Premium</b><span>Blue check, faster live data, streak shield, pinned call, wallpapers, no Callit fee on private withdraw.</span></div></div>`:''}${ben.filter(b=>tier==='premium'||b.tier==='ultramax').map(b=>`<div class="bcard"><span class="bic">${ic(b.icon,20)}</span><div><b>${esc(b.title)}${b.soon?' <span class="soonb">Soon</span>':''}</b><span>${esc(b.text)}</span></div></div>`).join('')}</div>
  <h3 class="psec">Choose how to get it</h3>
  <div class="seg wide pplan">${T0.prices.map(x=>`<button class="${pl===x.plan?'on':''}" data-act="plan" data-f="${x.plan}">${x.label}${x.save?` <small>${x.save}</small>`:''}</button>`).join('')}</div>
  <div class="popts">
@@ -3868,15 +3874,20 @@ function chNewGroup(kind){if(!chOn())return connectModal(()=>chNewGroup(kind));c
   go.onclick=()=>{go.disabled=true;go.textContent='Creating…';API('/api/chat',{body:{action:'create',kind:D.kind,category:D.kind==='public'?D.cat:undefined,title:t.value.trim(),about:$('#nga',m).value.trim(),members:[...D.sel]}})
    .then(j=>{closeModal();CH.inbox=null;CH.tab=D.kind;CH.showInfo=j.id;location.hash='#/messages/c-'+j.id;toast('Group created')})
    .catch(e=>{$('#nge',m).textContent=chErr(e);go.disabled=false;go.textContent='Create group'})}})}
+/* What the signed-in user's tier unlocks (lib/premium/perks): limits, faster live data, extras. */
+function PERK(){const p=S.premium;return perksOf(p&&p.until>Date.now()?p.tier:null)}
+function upsell(msg){toast(msg);setTimeout(()=>{if(!document.querySelector('#modal .modal'))location.hash='#/premium'},1400)}
 /* ---------- chat wallpapers (kept on this device): per chat, or a default for every chat ---------- */
 const WPS=[['none','Default'],['midnight','Midnight'],['aurora','Aurora'],['sunset','Sunset'],['mint','Mint'],['dots','Dots'],['grid','Grid'],['callit','Callit']];
+/* Premium wallpaper pack. */
+const WPP=[['gold','Gold'],['galaxy','Galaxy'],['neon','Neon'],['ocean','Ocean'],['ember','Ember'],['royal','Royal']];
 const WP=(()=>{try{return JSON.parse(localStorage.getItem('callit.wp')||'{}')||{}}catch(_){return {}}})();
 const wpSave=()=>{try{localStorage.setItem('callit.wp',JSON.stringify(WP))}catch(_){}};
 const wpImg=k=>{try{return localStorage.getItem('callit.wpimg.'+k)||''}catch(_){return ''}};
 const wpOf=id=>WP[id]||WP['*']||'none';
 function chWpAttr(id){const w=wpOf(id);if(w==='custom'){const src=wpImg(WP[id]==='custom'?id:'*');return src?` data-wp="custom" style="--wpimg:url('${src}')"`:''}return w==='none'?'':` data-wp="${esc(w)}"`}
 function chWpApply(id){const el=$('#chmsgs');if(!el)return;el.removeAttribute('data-wp');el.style.removeProperty('--wpimg');const a=chWpAttr(id),k=(a.match(/data-wp="([^"]+)"/)||[])[1];if(k)el.dataset.wp=k;const im=(a.match(/--wpimg:url\('([^']+)'\)/)||[])[1];if(im)el.style.setProperty('--wpimg',`url('${im}')`)}
-function chWpGrid(id){const cur=WP[id]||(id==='*'?'none':'');return `<div class="wpgrid">${id!=='*'?`<button type="button" class="wpopt${!cur?' on':''}" data-cx="wp" data-f="${id}" data-w=""><i data-wp="${esc(WP['*']||'none')}"></i><span>Same as all</span></button>`:''}${WPS.map(([k,l])=>`<button type="button" class="wpopt${cur===k?' on':''}" data-cx="wp" data-f="${id}" data-w="${k}"><i data-wp="${k}"></i><span>${l}</span></button>`).join('')}
+function chWpGrid(id){const cur=WP[id]||(id==='*'?'none':'');return `<div class="wpgrid">${id!=='*'?`<button type="button" class="wpopt${!cur?' on':''}" data-cx="wp" data-f="${id}" data-w=""><i data-wp="${esc(WP['*']||'none')}"></i><span>Same as all</span></button>`:''}${WPS.map(([k,l])=>`<button type="button" class="wpopt${cur===k?' on':''}" data-cx="wp" data-f="${id}" data-w="${k}"><i data-wp="${k}"></i><span>${l}</span></button>`).join('')}${WPP.map(([k,l])=>`<button type="button" class="wpopt prem${cur===k?' on':''}" data-cx="wp" data-f="${id}" data-w="${k}" data-prem="1"><i data-wp="${k}"></i><span>${l}</span>${PERK().wallpapers?'':`<em class="wplock">${ic('lock',11)}</em>`}</button>`).join('')}
  <button type="button" class="wpopt${cur==='custom'?' on':''}" data-cx="wpup" data-f="${id}"><i class="wpup"${wpImg(id)?` style="background:url('${wpImg(id)}') center/cover"`:''}>${wpImg(id)?'':ic('image',20)}</i><span>Your photo</span></button></div>`}
 function chWpOpen(id){modal('Chat wallpaper',id==='*'?'The default for all your chats. Saved on this device.':'Only for this chat. Saved on this device.',chWpGrid(id))}
 /* ---------- attachments + voice notes ---------- */
@@ -4010,7 +4021,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-cx]');if(!
   grole:()=>{const h=b.dataset.h,r=b.dataset.r;chPost({action:'role',id:f,handle:h,role:r}).then(()=>{const t=CH.th[f],p=t.people.find(x=>x.handle===h);if(p)p.role=r;closeModal();chInfo(f);toast(r==='admin'?`@${h} is now an admin`:`@${h} is no longer an admin`)}).catch(er=>toast(chErr(er)))},
   attach:()=>chAttach(f),pickimg:()=>chPick(f,'image/*'),pickcam:()=>chPick(f,'image/*',1),pickfile:()=>chPick(f,'application/pdf,audio/*,video/mp4,text/plain'),
   voice:()=>chVoice(f),voicex:()=>chVoiceStop(true),voiceok:()=>chVoiceStop(false),
-  wp:()=>{const w=b.dataset.w;if(w)WP[f]=w;else delete WP[f];wpSave();const r=chRoute();if(r&&r.startsWith('c-'))chWpApply(r.slice(2));b.parentElement.querySelectorAll('.wpopt').forEach(x=>x.classList.toggle('on',x===b));toast('Wallpaper set')},
+  wp:()=>{const w=b.dataset.w;if(b.dataset.prem&&!PERK().wallpapers)return upsell('That wallpaper pack comes with Premium');if(w)WP[f]=w;else delete WP[f];wpSave();const r=chRoute();if(r&&r.startsWith('c-'))chWpApply(r.slice(2));b.parentElement.querySelectorAll('.wpopt').forEach(x=>x.classList.toggle('on',x===b));toast('Wallpaper set')},
   wpup:()=>{const inp=document.createElement('input');inp.type='file';inp.accept='image/*';inp.onchange=()=>{const fl=inp.files&&inp.files[0];if(!fl)return;shrink(fl,1080,d=>{try{localStorage.setItem('callit.wpimg.'+f,d)}catch(_){return toast('That photo is too big to keep on this device')}
    WP[f]='custom';wpSave();const r=chRoute();if(r&&r.startsWith('c-'))chWpApply(r.slice(2));closeModal();toast('Wallpaper set')})};inp.click()},
   copyinv:()=>copy(f,'Invite link copied'),shareinv:()=>navigator.share&&navigator.share({title:'Join on Callit',url:f}).catch(()=>{}),
@@ -4036,7 +4047,7 @@ function editProfile(focus){const D={...PROF,handle:S.me};let hOk=true,hT=0;
   <div class="epav"><span class="av lg" style="${D.avatar?`background:#0B1B27 url(${D.avatar}) center/cover`:`background:hsl(${(hue(S.me)%70)+185} 52% 42%)`}">${D.avatar?'':esc(S.me.slice(0,2).toUpperCase())}</span><label class="epbtn sm" title="Upload photo">${ic('camera',16)}<input type="file" accept="image/*" data-up="avatar" hidden></label></div>
   <div class="field"><label for="epn">Display name <span class="hint" style="float:right">Shown on your posts</span></label><input id="epn" class="input" maxlength="40" value="${esc(D.name||'')}" placeholder="e.g. 22meow"></div>
   <div class="field"><label for="eph">Username <span class="hint" id="ephs" style="float:right"></span></label><div class="atin"><span>@</span><input id="eph" class="input" maxlength="20" value="${esc(D.handle||'')}" autocapitalize="off" autocomplete="off" spellcheck="false"></div><span class="hint">3–20 letters, numbers or _. Your profile link and @mentions use it.</span></div>
-  <div class="field"><label for="epb">Bio <span class="hint" id="epbc" style="float:right">${(D.bio||'').length}/160</span></label><textarea id="epb" class="input" maxlength="160" placeholder="What do you call? Memes, AI, early launches...">${esc(D.bio||'')}</textarea></div>
+  <div class="field"><label for="epb">Bio <span class="hint" id="epbc" style="float:right">${(D.bio||'').length}/${PERK().bio}</span></label><textarea id="epb" class="input" maxlength="${PERK().bio}" placeholder="What do you call? Memes, AI, early launches...">${esc(D.bio||'')}</textarea></div>
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div class="field"><label for="epw">Website</label><input id="epw" class="input" maxlength="80" value="${esc(D.web||'')}" placeholder="yoursite.xyz"></div>
   <div class="field"><label for="epx">X handle</label><input id="epx" class="input" maxlength="30" value="${esc(D.x||'')}" placeholder="@handle"></div></div>
   <div id="eperr" class="err"></div><button class="btn primary block" id="epsave">Save profile</button>`;
@@ -4047,7 +4058,7 @@ function editProfile(focus){const D={...PROF,handle:S.me};let hOk=true,hT=0;
    if(!/^[a-z0-9_]{3,20}$/.test(v)){hOk=false;hs.textContent='3–20 characters';hs.className='hint down';return}
    hOk=false;hs.textContent='Checking…';hs.className='hint';
    hT=setTimeout(()=>fetch('/api/profile?check='+encodeURIComponent(v)).then(r=>r.json()).then(j=>{if(hi.value!==v)return;hOk=!!j.available;hs.textContent=j.available?'✓ Available':(j.reason||'Taken');hs.className='hint '+(j.available?'up':'down')}).catch(()=>{hOk=true;hs.textContent=''}),350)};
-  $('#epb',m).oninput=e=>$('#epbc',m).textContent=e.target.value.length+'/160';
+  $('#epb',m).oninput=e=>$('#epbc',m).textContent=e.target.value.length+'/'+PERK().bio;
   m.querySelectorAll('[data-up]').forEach(i=>i.onchange=()=>{const f=i.files[0];i.value='';if(!f)return;if(!/^image\//.test(f.type)){$('#eperr',m).textContent='Pick an image file.';return}keep();const bn=i.dataset.up==='banner';
    shrink(f,2000,url=>cropImage(url,bn?3:1,bn?1500:480,out=>{D[i.dataset.up]=out;draw(m)}))});
   m.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{keep();delete D[b.dataset.rm];draw(m)});
@@ -4479,6 +4490,8 @@ document.addEventListener('click',e=>{
   acgen:()=>{const n=+$('#acn').value||1,u=+$('#acu').value||1,note=$('#acnote').value.trim(),code=$('#acc').value.trim();b.disabled=true;API('/api/admin/access',{body:{count:n,uses:u,note,code}}).then(j=>{toast(`${(j.codes||[]).length} code${(j.codes||[]).length===1?'':'s'} made`);ACA.d=null;loadAca(1)}).catch(e=>toast(e.message)).finally(()=>{b.disabled=false})},
   accopy:()=>{const l=((ACA.d&&ACA.d.codes)||[]).filter(c=>c.uses<c.max_uses).map(c=>c.code).join('\n');if(!l)return toast('No unused codes');navigator.clipboard.writeText(l).then(()=>toast('Unused codes copied')).catch(()=>toast('Couldn’t copy'))},wmenu:()=>walletMenu(),wmgo:()=>{const u=b.dataset.f;closeModal();if(u.startsWith('#'))location.hash=u.slice(1)?u:'#/home';else window.open(u,'_blank','noopener')},lbsw:()=>lbSwipe(+b.dataset.f),bugreport:()=>{closeModal();bugModal(b.dataset.f)},adcheck:()=>{const w=($('#adw')||{}).value||'';AD.chk={w:w.trim(),res:null,err:'',busy:true};render();API('/api/airdrop/check?wallet='+encodeURIComponent(w.trim())).then(j=>{AD.chk.res=j;if(j.rules)AD.rules=j.rules}).catch(e=>{AD.chk.err=e.message||'Couldn’t check. Try again.'}).finally(()=>{AD.chk.busy=false;render()})},adcall:()=>{const m=AD.me&&AD.me.mint;if(!m)return toast('Opens at launch');location.hash='#/token/'+m;toast('Tap Call it to make your $CALL call')},adshare:()=>{window.open('https://x.com/intent/post?text='+encodeURIComponent(b.dataset.f)+'&url='+encodeURIComponent(location.origin+'/#/airdrop'),'_blank','noopener');setTimeout(()=>{const i=$('#adurl');i&&i.focus()},400)},adconnectx:()=>{location.hash='#/settings';toast('Link your X account in Settings')},adsave:()=>{const u=($('#adurl')||{}).value||'';if(!u.trim())return toast('Paste the link to your post');b.disabled=true;AD.busy=true;API('/api/airdrop/me',{body:{action:'share',url:u.trim()}}).then(j=>{AD.me=j;toast('Share saved')}).catch(e=>toast(e.message||'Couldn’t save')).finally(()=>{AD.busy=false;render()})},adunlock:()=>{b.disabled=true;AD.busy=true;API('/api/airdrop/me',{body:{action:'unlock'}}).then(j=>{AD.me=j;toast('Claim unlocked')}).catch(e=>toast(e.message||'Couldn’t unlock')).finally(()=>{AD.busy=false;render()})},adclaim:()=>{b.disabled=true;API('/api/airdrop/me',{body:{action:'claim'}}).then(j=>{AD.me=j;toast('Claimed')}).catch(e=>toast(e.message||'Couldn’t claim')).finally(()=>render())},feedback:()=>{closeModal();feedbackModal()},fbvalid:()=>{b.disabled=true;API('/api/bugs',{method:'PATCH',body:{id:+b.dataset.f}}).then(j=>{const r=(BUGS.d||[]).find(x=>String(x.id)===b.dataset.f);if(r)r.awarded=j.awarded;toast(j.already?'Already credited':`Credited +${j.awarded} points`);render()}).catch(e=>{b.disabled=false;toast(e.message||'Couldn’t credit')})},fbhide:()=>{try{localStorage.setItem(FBK,'1')}catch(_){}const x=b.closest('.fbstrip');x&&x.remove()},wbopen:()=>walletSheet(b.dataset.f),
   lbv:()=>{S.lbv=b.dataset.f;render();scrollTo({top:0})},
+  pincall:()=>{const id=b.dataset.id,cur=S.profile&&String(S.profile.pinned_post||'')===String(id),on=!cur;closeModal();if(on&&!PERK().pinnedCall)return upsell('Pinning a call comes with Premium');
+   API('/api/profile',{method:'PATCH',body:{pinned_post:on?String(id):null}}).then(j=>{if(j&&j.profile)S.profile={...S.profile,...j.profile};toast(on?'Pinned to your profile':'Unpinned');render()}).catch(e=>toast(e.message||'Couldn’t pin that'))},
   daily:()=>{if(!S.connected)return connectModal();DLY=null;dailyModal()},dchk:()=>{b.disabled=true;dailyAct({action:'checkin'})},dclaim:()=>{b.disabled=true;dailyAct({action:'claim',quest:b.dataset.f})},
   ptp:()=>{S.ptp=b.dataset.f;render()},commf:()=>{S.commf=b.dataset.f;render()},refcopy:()=>{const r=REFD.d;if(!r)return;navigator.clipboard.writeText('https://callit.buzz/?ref='+r.code).then(()=>toast('Invite link copied')).catch(()=>toast('Couldn’t copy'))},
   dgo:()=>{e.preventDefault();const el=document.getElementById(b.dataset.f);if(el)el.scrollIntoView({behavior:'smooth',block:'start'})},

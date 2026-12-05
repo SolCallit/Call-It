@@ -5,6 +5,8 @@ import { liveFeeBps } from '@/lib/fees/model';
 import { feeProofOk } from '@/lib/fees/proof';
 import { solPrice } from '@/lib/payouts/payout';
 import { onTrade } from '@/lib/alerts/triggers';
+import { tierOf } from '@/lib/premium/server';
+import { feeBpsFor } from '@/lib/premium/perks';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -101,7 +103,8 @@ export async function POST(req: Request) {
   // Fee Callit earned on this trade. Only booked when the server proved the order carried the
   // referral fee (Jupiter drops it when the referral account isn't set up for that token).
   const trade = row.kind === 'buy' || row.kind === 'sell' || row.kind === 'swap';
-  const fee_bps = trade && feeProofOk(row.signature, b.fee_proof) ? liveFeeBps() : 0;
+  // Same rate the order was built with: Premium tiers pay less (lib/premium/perks).
+  const fee_bps = trade && feeProofOk(row.signature, b.fee_proof) ? feeBpsFor(await tierOf(db, me.id), liveFeeBps()) : 0;
   const fee_usd = fee_bps && row.usd_value ? (row.usd_value * fee_bps) / 10_000 : 0;
   let { error } = await db.from('transactions').upsert({ ...row, fee_bps, fee_usd }, { onConflict: 'signature', ignoreDuplicates: true });
   // Migration 0006 not run yet: still record the trade, just without fee columns.

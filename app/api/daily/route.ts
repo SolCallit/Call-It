@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { requireMe, json } from '@/lib/db/me';
 import { DAILY } from '@/lib/fees/model';
+import { tierOf } from '@/lib/premium/server';
+import { perksOf } from '@/lib/premium/perks';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -14,20 +16,27 @@ const UUID = /^[0-9a-f-]{36}$/i;
 
 type State = Awaited<ReturnType<typeof state>>;
 async function state(db: SupabaseClient, id: string) {
-  const now = new Date(), today = dayOf(now), yday = dayOf(new Date(now.getTime() - 864e5));
+  const now = new Date(), today = dayOf(now), yday = dayOf(new Date(now.getTime() - 864e5)), d2 = dayOf(new Date(now.getTime() - 2 * 864e5));
   const dayStart = today + 'T00:00:00.000Z';
   const base = DAILY.base();
-  const [{ data: ci }, { data: tx }, { data: posts }, { data: first }] = await Promise.all([
-    db.from('points').select('ref, amount').in('ref', [`ci:${id}:${today}`, `ci:${id}:${yday}`, ...DAILY.quests.map((q) => `qd:${q.id}:${id}:${today}`)]),
+  const [{ data: ci }, { data: tx }, { data: posts }, { data: first }, { data: shields }, tier] = await Promise.all([
+    db.from('points').select('ref, amount').in('ref', [`ci:${id}:${today}`, `ci:${id}:${yday}`, `ci:${id}:${d2}`, ...DAILY.quests.map((q) => `qd:${q.id}:${id}:${today}`)]),
     db.from('transactions').select('kind, usd_value, call_ref').eq('profile_id', id).eq('verified', true).in('kind', ['buy', 'sell', 'swap']).gte('created_at', dayStart).limit(500),
     db.from('posts').select('id, buy_sig').eq('profile_id', id).eq('kind', 'meme').is('deleted_at', null).gte('created_at', dayStart).limit(50),
     db.from('transactions').select('id').eq('profile_id', id).eq('verified', true).in('kind', ['buy', 'sell', 'swap']).gte('usd_value', DAILY.activateUsd).limit(1),
+    // Streak shield uses in the last 7 days (Premium: one missed day a week keeps the streak).
+    db.from('points').select('ref').like('ref', `cs:${id}:%`).gte('created_at', new Date(now.getTime() - 7 * 864e5).toISOString()).limit(5),
+    tierOf(db, id),
   ]);
   const got = new Map(((ci || []) as { ref: string; amount: number }[]).map((r) => [r.ref, Number(r.amount)]));
-  const todayAmt = got.get(`ci:${id}:${today}`), ydayAmt = got.get(`ci:${id}:${yday}`);
+  const todayAmt = got.get(`ci:${id}:${today}`), ydayAmt = got.get(`ci:${id}:${yday}`), d2Amt = got.get(`ci:${id}:${d2}`);
   // Day in the 7-day run: yesterday's day + 1 (back to 1 after day 7 or after a missed day).
-  const ydayN = ydayAmt ? Math.round(ydayAmt / base) : 0;
-  const day = todayAmt ? Math.round(todayAmt / base) : ydayN >= 1 && ydayN < DAILY.days ? ydayN + 1 : 1;
+  const next = (n: number) => (n >= 1 && n < DAILY.days ? n + 1 : 1);
+  const ydayN = ydayAmt ? Math.round(ydayAmt / base) : 0, d2N = d2Amt ? Math.round(d2Amt / base) : 0;
+  const hasShield = perksOf(tier).streakShield, shieldUsed = !!shields?.length;
+  // Missed only yesterday, Premium, shield not used this week: the streak carries on from the day before.
+  const shieldSaves = !todayAmt && !ydayAmt && !!d2N && hasShield && !shieldUsed;
+  const day = todayAmt ? Math.round(todayAmt / base) : ydayN ? next(ydayN) : shieldSaves ? next(d2N) : 1;
 
   // Quest checks, from verified facts only.
   const T = (tx || []) as { kind: string; usd_value: number | null; call_ref: string | null }[];
@@ -44,7 +53,8 @@ async function state(db: SupabaseClient, id: string) {
     call: ((posts || []) as { buy_sig: string | null }[]).some((p) => !!p.buy_sig),
   };
   return {
-    today, day, checkedIn: todayAmt != null, base, days: DAILY.days,
+    today, yday, day, checkedIn: todayAmt != null, base, days: DAILY.days,
+    shield: { has: hasShield, ready: hasShield && !shieldUsed, saves: shieldSaves },
     schedule: Array.from({ length: DAILY.days }, (_, i) => (i + 1) * base),
     eligible: !DAILY.needsTrade() || !!first?.length, activateUsd: DAILY.activateUsd,
     resetsAt: new Date(Date.parse(dayStart) + 864e5).toISOString(),
@@ -77,6 +87,8 @@ export async function POST(req: Request) {
   if (b.action === 'checkin') {
     if (!s.eligible) return json({ ...s, error: `Make your first $${s.activateUsd} trade on Callit to start checking in.` }, 403);
     if (s.checkedIn) return json(s);
+    // Spend the shield on yesterday first (0 points, just marks it used for the week).
+    if (s.shield.saves) await award(db, { profile_id: me.id, kind: 'daily', amount: 0, ref: `cs:${me.id}:${s.yday}`, note: 'Streak shield' });
     const r = await award(db, { profile_id: me.id, kind: 'daily', amount: s.day * s.base, ref: `ci:${me.id}:${s.today}`, note: `Daily check-in · day ${s.day}` });
     if (r === 'err') return json({ ...s, error: 'Couldn’t check in. Try again in a minute.' }, 500);
     return json({ ...(await state(db, me.id)), earned: r === 'ok' ? s.day * s.base : 0 });

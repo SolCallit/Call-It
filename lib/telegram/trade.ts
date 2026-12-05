@@ -11,6 +11,9 @@ import { getOrder, executeOrder } from '@/lib/jupiter';
 import { rpc, SOL_MINT } from '@/lib/solana/rpc';
 import { jupMany, type LiveToken } from '@/lib/market/sources';
 import { liveFeeBps } from '@/lib/fees/model';
+import { tierOf } from '@/lib/premium/server';
+import { feeBpsFor } from '@/lib/premium/perks';
+import { supabaseAdmin } from '@/lib/supabase/admin';
 import { onNewCall, onTrade } from '@/lib/alerts/triggers';
 import { signerOf, solBalance, tokenBalance, maxBuySol, type BotWallet } from '@/lib/telegram/wallet';
 
@@ -50,10 +53,14 @@ export async function profileFor(db: SupabaseClient, w: BotWallet, tg: { id: num
 }
 
 /** Signs a Jupiter /order transaction with the bot wallet and sends it through /execute. */
+async function botFeeBps(w: BotWallet): Promise<number> {
+  const db = supabaseAdmin(), live = liveFeeBps();
+  return db && w.profile_id && live ? feeBpsFor(await tierOf(db, w.profile_id), live) : live;
+}
 async function swapSigned(w: BotWallet, input: string, output: string, amount: bigint, slippageBps?: number) {
   const order = await getOrder({
     inputMint: input, outputMint: output, amount: amount.toString(), taker: w.address,
-    slippageBps: slippageBps ?? w.slippage_bps ?? undefined, priorityFeeLamports: 200_000,
+    slippageBps: slippageBps ?? w.slippage_bps ?? undefined, priorityFeeLamports: 200_000, feeBps: await botFeeBps(w),
   });
   if (!order.transaction) throw new Error(order.errorMessage || order.error || 'Couldn’t build this swap. Try a smaller amount.');
   const { pair } = await signerOf(w);
@@ -74,7 +81,7 @@ function friendly(m: string): string {
 
 type Rec = { kind: 'buy' | 'sell'; signature: string; in_mint: string; out_mint: string; in_amount: number; out_amount: number; usd: number; label: string; call_ref?: string | null; fee?: boolean };
 async function record(db: SupabaseClient, me: { id: string; handle: string }, w: BotWallet, r: Rec) {
-  const fee_bps = r.fee ? liveFeeBps() : 0, fee_usd = fee_bps && r.usd ? (r.usd * fee_bps) / 10_000 : 0;
+  const fee_bps = r.fee ? await botFeeBps(w) : 0, fee_usd = fee_bps && r.usd ? (r.usd * fee_bps) / 10_000 : 0;
   const row = {
     profile_id: me.id, wallet: w.address, kind: r.kind, signature: r.signature, in_mint: r.in_mint, in_amount: r.in_amount,
     out_mint: r.out_mint, out_amount: r.out_amount, usd_value: r.usd, call_ref: r.call_ref ?? null, label: r.label.slice(0, 160),

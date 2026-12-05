@@ -37,3 +37,9 @@ export async function premiumOfReq(req: Request): Promise<'premium' | 'ultramax'
     return null;
   }
 }
+
+/** Active tier of one profile ('free' when none). */
+export async function tierOf(db: SupabaseClient, id: string): Promise<'free' | 'premium' | 'ultramax'> {
+  const t = (await premiumTiers(db, [id])).get(id);
+  return t === 'premium' || t === 'ultramax' ? t : 'free';
+}

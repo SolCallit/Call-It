@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { requireMe, json } from '@/lib/db/me';
 import { isMint } from '@/lib/market/sources';
 import { syncHeliusWebhook } from '@/lib/alerts/helius';
+import { tierOf } from '@/lib/premium/server';
+import { perksOf } from '@/lib/premium/perks';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -13,8 +15,14 @@ export async function POST(req: Request) {
   const b = (await req.json().catch(() => ({}))) as { address?: string; label?: string };
   const address = String(b.address || '').trim();
   if (!isMint(address)) return json({ error: 'That isn’t a Solana wallet address.' }, 400);
-  const { count } = await a.db.from('tracked_wallets').select('address', { count: 'exact', head: true }).eq('profile_id', a.me.id);
-  if ((count || 0) >= 30) return json({ error: 'You can track up to 30 wallets.' }, 400);
+  // Limit by tier (Free 3, Premium 50, UltraMax 500). Editing a wallet you already track never counts.
+  const [{ count }, { data: has }, tier] = await Promise.all([
+    a.db.from('tracked_wallets').select('address', { count: 'exact', head: true }).eq('profile_id', a.me.id),
+    a.db.from('tracked_wallets').select('address').eq('profile_id', a.me.id).eq('address', address).maybeSingle(),
+    tierOf(a.db, a.me.id),
+  ]);
+  const max = perksOf(tier).wallets;
+  if (!has && (count || 0) >= max) return json({ error: `You can track up to ${max} wallets.${tier === 'ultramax' ? '' : ' Upgrade to Premium for more.'}`, limit: max, upgrade: tier !== 'ultramax' }, 403);
   const label = String(b.label || '').trim().slice(0, 30) || null;
   const { error } = await a.db.from('tracked_wallets').upsert({ profile_id: a.me.id, address, label }, { onConflict: 'profile_id,address' });
   if (error) return json({ error: 'db_write', detail: error.message }, 500);

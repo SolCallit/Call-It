@@ -43,7 +43,7 @@ export const DOCS_MD = `# Callit Docs
 - **Callerboard and Referrals:** callers rank by points earned in the window, then win rate. 🔥 shows wins in a row. The Referrals board ranks by active invites; what you earn in SOL from invites only shows to you.
 - **Monthly rewards:** the top of the monthly **Points** board gets paid. The monthly board resets on the 1st, so anyone who puts in the work can get in. Lifetime points keep counting for ranks and cashback.
 - Points also count toward $CALL rewards when it launches.
-- **Premium:** two tiers, paid monthly or yearly in SOL or USDC from your own wallet (checked on-chain). **Premium** ($5/month): blue check, the 30% cashback tier, no Callit fee on private withdraw. **Premium UltraMax** ($20/month): everything in Premium plus the 50% cashback tier. When $CALL launches, staking unlocks them too: $20 staked for Premium, $200 for UltraMax.
+- **Premium:** two tiers, paid monthly or yearly in SOL or USDC from your own wallet (checked on-chain). **Premium** ($5/month): blue check, **0.8%** swap fee instead of 1%, faster live charts and trades, track 50 wallets and bell 50 callers and 100 tokens (Free: 3, 5 and 20), a streak shield (miss one day a week and your check-in streak keeps going), pin a call to your profile, a 320-character bio, six Premium chat wallpapers, priority support, the 30% cashback tier and no Callit fee on private withdraw. **Premium UltraMax** ($20/month): everything in Premium plus a **0.6%** swap fee, up to 500 alerts, first in line for support, a 500-character bio and the 50% cashback tier. When $CALL launches, staking unlocks them too: $20 staked for Premium, $200 for UltraMax. Premium never changes your Callerboard rank.
 
 ## Features
 
@@ -103,7 +103,7 @@ SI Assistant (an AI that cross-checks, trades and pays only on your command), Pe
 
 ## Fees and where they go
 
-The trading fee is **1%** on swaps made through Callit, taken in the same transaction through Jupiter's referral program. Jupiter keeps 20% of it. Callit's 80% is split:
+The trading fee is **1%** on swaps made through Callit (**0.8%** with Premium, **0.6%** with UltraMax), taken in the same transaction through Jupiter's referral program. Jupiter keeps 20% of it. Callit's 80% is split:
 
 | Bucket | Buy from a call | Other buys | Sells |
 |---|---|---|---|

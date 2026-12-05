@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { dbOrNull, json, maybeMe, str } from '@/lib/db/me';
 import { requireAdmin } from '@/lib/db/admin';
 import { feedbackPoints } from '@/lib/fees/model';
+import { premiumTiers } from '@/lib/premium/server';
+import { perksOf } from '@/lib/premium/perks';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -52,13 +54,17 @@ export async function GET(req: Request) {
   const ids = [...new Set((data || []).map((r) => r.profile_id).filter(Boolean))] as string[];
   const { data: ps } = ids.length ? await a.db.from('profiles').select('id, handle').in('id', ids) : { data: [] };
   const H = new Map((ps || []).map((p) => [p.id as string, p.handle as string]));
+  // Priority support: UltraMax, then Premium reports go to the top (newest first inside each group).
+  const tiers = await premiumTiers(a.db, ids);
+  const prio = (pid: string | null) => (pid ? perksOf(tiers.get(pid)).priority : 0);
   // Which reports already earned their sender points (points.ref = fb:<report id>).
   const refs = (data || []).map((r) => 'fb:' + r.id);
   const { data: aw } = refs.length ? await a.db.from('points').select('ref, amount').in('ref', refs) : { data: [] };
   const A = new Map(((aw || []) as { ref: string; amount: number }[]).map((x) => [x.ref, Math.floor(Number(x.amount))]));
   return json({
     points: feedbackPoints(),
-    reports: (data || []).map(({ profile_id, ...r }) => ({ ...r, handle: profile_id ? H.get(profile_id) || null : null, awarded: A.get('fb:' + r.id) ?? null })),
+    reports: [...(data || [])].sort((x, y) => prio(y.profile_id) - prio(x.profile_id))
+      .map(({ profile_id, ...r }) => ({ ...r, handle: profile_id ? H.get(profile_id) || null : null, tier: profile_id ? tiers.get(profile_id) || null : null, awarded: A.get('fb:' + r.id) ?? null })),
   });
 }
 

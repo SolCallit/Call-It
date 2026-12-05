@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { requireMe, json } from '@/lib/db/me';
 import { isMint } from '@/lib/market/sources';
+import { tierOf } from '@/lib/premium/server';
+import { perksOf } from '@/lib/premium/perks';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -11,8 +13,13 @@ export async function POST(req: Request) {
   if (a instanceof NextResponse) return a;
   const b = (await req.json().catch(() => ({}))) as { mint?: string; sym?: string; pct?: number; price?: number };
   if (!b.mint || !isMint(b.mint)) return json({ error: 'invalid_mint' }, 400);
-  const { count } = await a.db.from('token_bells').select('mint', { count: 'exact', head: true }).eq('profile_id', a.me.id);
-  if ((count || 0) >= 50) return json({ error: 'You can have up to 50 token bells.' }, 400);
+  const [{ count }, { data: has }, tier] = await Promise.all([
+    a.db.from('token_bells').select('mint', { count: 'exact', head: true }).eq('profile_id', a.me.id),
+    a.db.from('token_bells').select('mint').eq('profile_id', a.me.id).eq('mint', b.mint).maybeSingle(),
+    tierOf(a.db, a.me.id),
+  ]);
+  const max = perksOf(tier).tokenBells;
+  if (!has && (count || 0) >= max) return json({ error: `You can have up to ${max} token bells.${tier === 'ultramax' ? '' : ' Upgrade to Premium for more.'}`, limit: max, upgrade: tier !== 'ultramax' }, 403);
   const pct = Math.min(500, Math.max(5, Number(b.pct) || 20));
   const { error } = await a.db.from('token_bells').upsert({
     profile_id: a.me.id, mint: b.mint, sym: String(b.sym || '').slice(0, 20) || null, pct,

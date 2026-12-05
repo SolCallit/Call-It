@@ -26,12 +26,22 @@ export const STAKE_OPTIONS: { usd: number; tier: Tier; extra?: string }[] = [
 /** What each tier gets. `soon` = shown as coming, not live yet. Only list what's true. */
 export const BENEFITS: { tier: Tier; icon: string; title: string; text: string; soon?: boolean }[] = [
   { tier: 'premium', icon: 'verified', title: 'Blue check', text: 'On your profile, calls and replies.' },
+  { tier: 'premium', icon: 'swap', title: 'Lower swap fee: 0.8%', text: 'Instead of 1% on every trade through Callit.' },
+  { tier: 'premium', icon: 'market', title: 'Faster live data', text: 'Charts refresh 2.5x faster and the trades list every second.' },
+  { tier: 'premium', icon: 'bell', title: 'More alerts', text: 'Track 50 wallets, bell 50 callers and 100 tokens (Free: 3, 5 and 20).' },
+  { tier: 'premium', icon: 'star', title: 'Streak shield', text: 'Miss one day a week and your check-in streak keeps going.' },
+  { tier: 'premium', icon: 'pin', title: 'Pin a call', text: 'Your best call shows first on your profile. Plus a 320-character bio.' },
+  { tier: 'premium', icon: 'image', title: 'Wallpaper pack', text: 'Six Premium chat wallpapers: Gold, Galaxy, Neon, Ocean, Ember, Royal.' },
+  { tier: 'premium', icon: 'lock', title: 'No Callit fee on private withdraw', text: 'Hide where your winnings go without paying Callit for it.' },
   { tier: 'premium', icon: 'wallet', title: '30% cashback tier', text: 'Unlocks 30% cashback once you reach 30,000 season points.' },
-  { tier: 'premium', icon: 'shield', title: 'No Callit fee on private withdraw', text: 'Hide where your winnings go without paying Callit for it.' },
-  { tier: 'premium', icon: 'assistant', title: 'SI Assistant first', text: 'First access when the SI Assistant opens.', soon: true },
+  { tier: 'premium', icon: 'promote', title: 'Priority support', text: 'Your reports go to the top of the queue.' },
+  { tier: 'premium', icon: 'star', title: 'SI Assistant first', text: 'First access when the SI Assistant opens.', soon: true },
+  { tier: 'ultramax', icon: 'swap', title: 'Lowest swap fee: 0.6%', text: 'The cheapest way to trade on Callit.' },
+  { tier: 'ultramax', icon: 'bell', title: 'Alerts without limits', text: 'Up to 500 wallets, callers and tokens.' },
   { tier: 'ultramax', icon: 'wallet', title: '50% cashback tier', text: 'Unlocks the top 50% cashback once you reach 50,000 season points.' },
-  { tier: 'ultramax', icon: 'assistant', title: 'All three SI agents', text: 'Trading, transacting and research agents when SI opens.', soon: true },
-  { tier: 'ultramax', icon: 'promote', title: 'Top boost for your calls', text: 'Your calls get pushed first in For you and Community.', soon: true },
+  { tier: 'ultramax', icon: 'promote', title: 'First in line for support', text: 'Ahead of Premium in the queue. Bio up to 500 characters.' },
+  { tier: 'ultramax', icon: 'star', title: 'All three SI agents', text: 'Trading, transacting and research agents when SI opens.', soon: true },
+  { tier: 'ultramax', icon: 'promote', title: 'Boosted calls', text: 'Your calls are shown first in For you and Community, marked Boosted. Never in the Callerboard.', soon: true },
 ];
 
 export const priceUsd = (tier: Tier, plan: Plan, monthly?: Partial<Record<Tier, number>>) =>

@@ -5,6 +5,7 @@ import { supabaseAdmin } from '@/lib/supabase/admin';
 import { ownMediaUrl, isHandle } from '@/lib/db/me';
 import { HANDLE_RE } from '@/lib/auth/handle';
 import { adminHandles } from '@/lib/db/admin';
+import { perksOf } from '@/lib/premium/perks';
 
 /** Names nobody can take: they'd look like Callit staff or collide with app routes. */
 const RESERVED = new Set(['callit', 'admin', 'support', 'help', 'official', 'team', 'staff', 'mod', 'moderator', 'system', 'root', 'api', 'home', 'market', 'profile', 'settings', 'wallet', 'swap', 'stake', 'premium', 'bookmarks', 'notifications', 'null', 'undefined']);
@@ -23,7 +24,24 @@ export async function PATCH(req: Request) {
 
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   const patch: Record<string, string | null> = {};
-  const f: [string, number][] = [['display_name', 40], ['bio', 160], ['website', 80], ['x_handle', 30]];
+  // Premium perks: longer bio, pinned call (lib/premium/perks).
+  const me0 = await db.from('profiles').select('id, premium_tier, premium_until').eq('privy_id', privyId).maybeSingle();
+  const m0 = me0.data as { id: string; premium_tier?: string | null; premium_until?: string | null } | null;
+  const perks = perksOf(m0?.premium_tier && m0.premium_until && Date.parse(m0.premium_until) > Date.now() ? m0.premium_tier : null);
+  if (typeof body.bio === 'string' && body.bio.trim().length > perks.bio) {
+    return NextResponse.json({ error: `Bios can be up to ${perks.bio} characters${perks.bio < 500 ? '. Premium gets longer bios.' : '.'}` }, { status: 400 });
+  }
+  if (body.pinned_post !== undefined) {
+    const pin = body.pinned_post;
+    if (pin !== null && !(typeof pin === 'string' && /^[0-9a-f-]{36}$/i.test(pin))) return NextResponse.json({ error: 'invalid_post' }, { status: 400 });
+    if (pin !== null && !perks.pinnedCall) return NextResponse.json({ error: 'Pinning a call is a Premium feature.', upgrade: true }, { status: 403 });
+    if (pin && m0) {
+      const own = await db.from('posts').select('id').eq('id', pin).eq('profile_id', m0.id).is('deleted_at', null).maybeSingle();
+      if (!own.data) return NextResponse.json({ error: 'You can only pin your own call.' }, { status: 400 });
+    }
+    patch.pinned_post = (pin as string | null);
+  }
+  const f: [string, number][] = [['display_name', 40], ['bio', perks.bio], ['website', 80], ['x_handle', 30]];
   for (const [k, max] of f) {
     const v = clean(body[k], max);
     if (v !== undefined) patch[k] = k === 'x_handle' && v ? v.replace(/^@/, '') : v;
@@ -52,7 +70,13 @@ export async function PATCH(req: Request) {
   }
   if (!Object.keys(patch).length) return NextResponse.json({ error: 'nothing_to_update' }, { status: 400 });
 
-  const { data, error } = await db.from('profiles').update(patch).eq('privy_id', privyId).select('*').single();
+  let { data, error } = await db.from('profiles').update(patch).eq('privy_id', privyId).select('*').single();
+  // pinned_post arrives with migration 0037: save everything else and say so.
+  if (error && /pinned_post/.test(error.message)) {
+    if ('pinned_post' in patch) delete patch.pinned_post;
+    if (!Object.keys(patch).length) return NextResponse.json({ error: 'Pinned calls switch on in a few minutes.' }, { status: 503 });
+    ({ data, error } = await db.from('profiles').update(patch).eq('privy_id', privyId).select('*').single());
+  }
   if (error) {
     if (error.code === '23505') return NextResponse.json({ error: 'That username was just taken. Try another.' }, { status: 409 });
     return NextResponse.json({ error: 'db_write', detail: error.message }, { status: 500 });
@@ -121,8 +145,9 @@ export async function GET(req: Request) {
   if (!isHandle(handle)) return NextResponse.json({ error: 'invalid_handle' }, { status: 400 });
   const PUB = 'id, handle, display_name, bio, website, x_handle, avatar_url, banner_url, created_at';
   type PubRow = { id: string; banned_at?: string | null; [k: string]: unknown };
-  let res = await db.from('profiles').select(PUB + ', banned_at, premium_tier, premium_until').eq('handle', handle).maybeSingle();
-  // banned_at arrives with migration 0032.
+  let res = await db.from('profiles').select(PUB + ', banned_at, premium_tier, premium_until, pinned_post').eq('handle', handle).maybeSingle();
+  // pinned_post arrives with migration 0037, banned_at with 0032.
+  if (res.error && /pinned_post/.test(res.error.message)) res = await db.from('profiles').select(PUB + ', banned_at, premium_tier, premium_until').eq('handle', handle).maybeSingle();
   if (res.error && /banned_at|premium_/.test(res.error.message)) res = await db.from('profiles').select(PUB).eq('handle', handle).maybeSingle();
   const data = res.data as unknown as PubRow | null, error = res.error;
   if (error) return NextResponse.json({ error: 'db_read' }, { status: 500 });
@@ -133,6 +158,9 @@ export async function GET(req: Request) {
     db.from('posts').select('id', { count: 'exact' }).eq('profile_id', data.id).is('deleted_at', null).limit(1),
   ]);
   const { id: _id, ...pub } = data;
+  // A pin only shows while the owner's Premium is live.
+  const live = typeof pub.premium_until === 'string' && Date.parse(pub.premium_until) > Date.now();
+  if (!live || !perksOf(pub.premium_tier as string).pinnedCall) pub.pinned_post = null;
   return NextResponse.json(
     { profile: { ...pub, followers: fr.count || 0, following: fg.count || 0, posts: ps.count || 0 } },
     // Counts change the moment someone follows: never serve a stale copy from the CDN.

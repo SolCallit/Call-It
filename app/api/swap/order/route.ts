@@ -5,6 +5,9 @@ import { verifyPrivyToken } from "@/lib/auth/privy-server";
 import { getOrder } from "@/lib/jupiter";
 import { errText } from "@/lib/errors";
 import { orderTag } from "@/lib/fees/proof";
+import { premiumOfReq } from "@/lib/premium/server";
+import { feeBpsFor } from "@/lib/premium/perks";
+import { liveFeeBps } from "@/lib/fees/model";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -49,7 +52,9 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    const order = await getOrder({ inputMint, outputMint, amount, taker, slippageBps, priorityFeeLamports, jitoTipLamports });
+    // Premium pays a lower Callit fee (0.8%, UltraMax 0.6%).
+    const live = liveFeeBps(), feeBps = live ? feeBpsFor(await premiumOfReq(req), live) : undefined;
+    const order = await getOrder({ inputMint, outputMint, amount, taker, slippageBps, priorityFeeLamports, jitoTipLamports, feeBps });
 
     // Quote came back but Jupiter couldn't build a tx (insufficient funds/SOL, etc.)
     if (!order.transaction) {

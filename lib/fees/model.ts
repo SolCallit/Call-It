@@ -9,7 +9,7 @@
  * Shares are percentages of Callit's 80%; each column adds up to 100.
  */
 export const FEE_BPS_STANDARD = 100; // 1.00%
-export const FEE_BPS_PREMIUM = 75;   // 0.75% for Premium / $CALL stakers (later)
+export const FEE_BPS_PREMIUM = 80;   // 0.80% Premium (UltraMax 0.60%): see lib/premium/perks
 export const JUP_CUT = 0.2;          // Jupiter keeps 20% of referral fees
 
 export type Bucket = 'caller' | 'referrer' | 'cashback' | 'buyback' | 'treasury';

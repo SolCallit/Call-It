@@ -20,6 +20,7 @@ export type OrderParams = {
   slippageBps?: number; // omit to let Jupiter pick
   priorityFeeLamports?: number; // speed setting (treated as a max cap)
   jitoTipLamports?: number; // front-running protection
+  feeBps?: number; // Callit's fee for this trader (Premium pays less); defaults to JUPITER_REFERRAL_FEE_BPS
 };
 
 export type JupiterOrder = {
@@ -69,7 +70,9 @@ export async function getOrder(p: OrderParams): Promise<JupiterOrder> {
 
   // Referral fees: only attached when BOTH are configured (Jupiter requires the pair).
   const referralAccount = (process.env.JUPITER_REFERRAL_ACCOUNT || '').trim();
-  const referralFee = (process.env.JUPITER_REFERRAL_FEE_BPS || '').trim();
+  const envFee = (process.env.JUPITER_REFERRAL_FEE_BPS || '').trim();
+  // A Premium rate can only lower the fee, never raise it, and never below 1 bps (0 = Jupiter rejects the pair).
+  const referralFee = p.feeBps != null && /^\d+$/.test(envFee) ? String(Math.max(1, Math.min(Number(envFee), Math.round(p.feeBps)))) : envFee;
   const withFee = !!referralAccount && /^\d+$/.test(referralFee);
 
   const call = async (fee: boolean) => {

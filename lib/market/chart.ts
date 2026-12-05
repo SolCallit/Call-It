@@ -28,7 +28,7 @@ const css = (v: string, fb: string) => getComputedStyle(document.documentElement
  */
 export function mountChart(
   el: HTMLElement,
-  opts: { pool: string; mint: string; tf: ChartTf; factor: number; sym?: string; mode?: 'mc' | 'price'; onState?: (s: 'loading' | 'ok' | 'empty' | 'error') => void },
+  opts: { pool: string; mint: string; tf: ChartTf; factor: number; sym?: string; mode?: 'mc' | 'price'; speed?: number; onState?: (s: 'loading' | 'ok' | 'empty' | 'error') => void },
 ): LiveChart {
   let chart: IChartApi | null = null;
   let timer: ReturnType<typeof setInterval> | null = null;
@@ -420,7 +420,8 @@ export function mountChart(
   setTimeout(syncBtns, 0);
   load();
   chart.timeScale().subscribeVisibleLogicalRangeChange((r) => { if (r && r.from < 30) loadOlder(); });
-  timer = setInterval(() => { if (!document.hidden && el.isConnected) load(); }, POLL[opts.tf]);
+  // Premium refreshes faster (opts.speed), never more often than every 2s.
+  timer = setInterval(() => { if (!document.hidden && el.isConnected) load(); }, Math.max(2000, POLL[opts.tf] / Math.max(1, opts.speed || 1)));
 
   const size = BUCKET[opts.tf];
   const accent = css('--hi', '#4DA8FF');
