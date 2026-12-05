@@ -34,10 +34,10 @@ export async function PATCH(req: Request) {
   if (body.pinned_post !== undefined) {
     const pin = body.pinned_post;
     if (pin !== null && !(typeof pin === 'string' && /^[0-9a-f-]{36}$/i.test(pin))) return NextResponse.json({ error: 'invalid_post' }, { status: 400 });
-    if (pin !== null && !perks.pinnedCall) return NextResponse.json({ error: 'Pinning a call is a Premium feature.', upgrade: true }, { status: 403 });
+    if (pin !== null && !perks.pinnedCall) return NextResponse.json({ error: 'Pinning isn’t available right now.' }, { status: 403 });
     if (pin && m0) {
       const own = await db.from('posts').select('id').eq('id', pin).eq('profile_id', m0.id).is('deleted_at', null).maybeSingle();
-      if (!own.data) return NextResponse.json({ error: 'You can only pin your own call.' }, { status: 400 });
+      if (!own.data) return NextResponse.json({ error: 'You can only pin your own post.' }, { status: 400 });
     }
     patch.pinned_post = (pin as string | null);
   }
@@ -158,9 +158,9 @@ export async function GET(req: Request) {
     db.from('posts').select('id', { count: 'exact' }).eq('profile_id', data.id).is('deleted_at', null).limit(1),
   ]);
   const { id: _id, ...pub } = data;
-  // A pin only shows while the owner's Premium is live.
+  // Everyone can pin a post (perks.pinnedCall), so the pin shows whatever the owner's tier.
   const live = typeof pub.premium_until === 'string' && Date.parse(pub.premium_until) > Date.now();
-  if (!live || !perksOf(pub.premium_tier as string).pinnedCall) pub.pinned_post = null;
+  if (!perksOf(live ? (pub.premium_tier as string) : null).pinnedCall) pub.pinned_post = null;
   return NextResponse.json(
     { profile: { ...pub, followers: fr.count || 0, following: fg.count || 0, posts: ps.count || 0 } },
     // Counts change the moment someone follows: never serve a stale copy from the CDN.

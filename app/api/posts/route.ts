@@ -4,6 +4,11 @@ import { jupMany } from '@/lib/market/sources';
 import { PERP_MARKETS, isPerpMarket } from '@/lib/perps/markets';
 import { notifyMentions, notifySocial, postOwner } from '@/lib/notify/social';
 import { onNewCall } from '@/lib/alerts/triggers';
+import { tierOf } from '@/lib/premium/server';
+import { perksOf } from '@/lib/premium/perks';
+
+/** Edits: within 1 hour of posting, up to 5 times. The post shows "Edited". */
+const EDIT_MS = 60 * 60e3, EDIT_MAX = 5;
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -187,7 +192,10 @@ export async function POST(req: Request) {
 
   const kind = b.kind;
   if (typeof kind !== 'string' || !KINDS.includes(kind)) return json({ error: 'Pick Meme, Perps or Random.' }, 400);
-  const body = str(b.body, 280);
+  // X-style length: 4,000 characters for everyone, 25,000 with Premium.
+  const maxLen = perksOf(await tierOf(db, me.id)).postLen;
+  if (typeof b.body === 'string' && b.body.trim().length > maxLen) return json({ error: `Posts can be up to ${maxLen.toLocaleString('en-US')} characters${maxLen < 25000 ? '. Premium posts go up to 25,000.' : '.'}` }, 400);
+  const body = str(b.body, maxLen);
   const media = Array.isArray(b.media) ? b.media.filter(ownMediaUrl).slice(0, 4) : [];
   const horizon = typeof b.horizon === 'string' && HORIZONS.includes(b.horizon) ? b.horizon : '7 days';
   const row: Record<string, unknown> = { profile_id: me.id, kind, body, media };
@@ -229,6 +237,7 @@ export async function POST(req: Request) {
   if (error && /quote_ref/.test(error.message)) { delete row.quote_ref; quoteSaved = false; ({ data, error } = await db.from('posts').insert(row).select('*').single()); }
   if (error) {
     if (/daily_post_limit/.test(error.message)) return json({ error: "You've hit today's posting limit. Try again tomorrow." }, 429);
+    if (/posts_body_check/.test(error.message)) return json({ error: 'Long posts switch on in a few minutes. Keep it under 280 characters for now.' }, 503);
     return json({ error: 'db_write', detail: error.message }, 500);
   }
   const { profile_id: _p, ...post } = data as Record<string, unknown>;
@@ -254,4 +263,36 @@ export async function DELETE(req: Request) {
   if (error) return json({ error: 'db_write', detail: error.message }, 500);
   if (!data?.length) return json({ error: 'not_found' }, 404);
   return json({ ok: true });
+}
+
+/**
+ * PATCH /api/posts { id, body } — edit your own post's text, X-style: within 1 hour of posting, up to 5 times.
+ * Only the words change. A call's token, entry, target and buy stay exactly as stamped. The post shows "Edited".
+ */
+export async function PATCH(req: Request) {
+  const ctx = await requireMe(req);
+  if (ctx instanceof NextResponse) return ctx;
+  const { db, me } = ctx;
+  const b = (await req.json().catch(() => ({}))) as { id?: unknown; body?: unknown };
+  const id = typeof b.id === 'string' && /^[0-9a-f-]{36}$/i.test(b.id) ? b.id : '';
+  if (!id || typeof b.body !== 'string') return json({ error: 'invalid' }, 400);
+  const { data: p, error: e1 } = await db.from('posts').select('id, kind, media, created_at, edit_count')
+    .eq('id', id).eq('profile_id', me.id).is('deleted_at', null).maybeSingle();
+  if (e1 && /edit_count/.test(e1.message)) return json({ error: 'Editing switches on in a few minutes.' }, 503);
+  if (!p) return json({ error: 'not_found' }, 404);
+  const post = p as { id: string; kind: string; media: string[] | null; created_at: string; edit_count: number | null };
+  if (Date.now() - Date.parse(post.created_at) > EDIT_MS) return json({ error: 'Posts can only be edited in the first hour.' }, 403);
+  if ((post.edit_count || 0) >= EDIT_MAX) return json({ error: `You can edit a post up to ${EDIT_MAX} times.` }, 403);
+  const maxLen = perksOf(await tierOf(db, me.id)).postLen;
+  const body = b.body.trim();
+  if (body.length > maxLen) return json({ error: `Posts can be up to ${maxLen.toLocaleString('en-US')} characters.` }, 400);
+  if (post.kind === 'meme' && body.length < 10) return json({ error: 'Say why, in at least 10 characters.' }, 400);
+  if (post.kind === 'random' && !body && !(post.media || []).length) return json({ error: 'Write something first.' }, 400);
+  const { data, error } = await db.from('posts').update({ body, edited_at: new Date().toISOString(), edit_count: (post.edit_count || 0) + 1 })
+    .eq('id', id).eq('profile_id', me.id).select('id, body, edited_at, edit_count').single();
+  if (error) {
+    if (/posts_body_check/.test(error.message)) return json({ error: 'Long posts switch on in a few minutes. Keep it under 280 characters for now.' }, 503);
+    return json({ error: 'db_write', detail: error.message }, 500);
+  }
+  return json({ post: data });
 }

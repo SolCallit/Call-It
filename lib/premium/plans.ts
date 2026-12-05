@@ -30,7 +30,7 @@ export const BENEFITS: { tier: Tier; icon: string; title: string; text: string; 
   { tier: 'premium', icon: 'market', title: 'Faster live data', text: 'Charts refresh 2.5x faster and the trades list every second.' },
   { tier: 'premium', icon: 'bell', title: 'More alerts', text: 'Track 50 wallets, bell 50 callers and 100 tokens (Free: 3, 5 and 20).' },
   { tier: 'premium', icon: 'star', title: 'Streak shield', text: 'Miss one day a week and your check-in streak keeps going.' },
-  { tier: 'premium', icon: 'pin', title: 'Pin a call', text: 'Your best call shows first on your profile. Plus a 320-character bio.' },
+  { tier: 'premium', icon: 'pin', title: 'Longer posts and bio', text: 'Posts up to 25,000 characters (Free: 4,000) and a 320-character bio.' },
   { tier: 'premium', icon: 'image', title: 'Wallpaper pack', text: 'Six Premium chat wallpapers: Gold, Galaxy, Neon, Ocean, Ember, Royal.' },
   { tier: 'premium', icon: 'lock', title: 'No Callit fee on private withdraw', text: 'Hide where your winnings go without paying Callit for it.' },
   { tier: 'premium', icon: 'wallet', title: '30% cashback tier', text: 'Unlocks 30% cashback once you reach 15,000 season points.' },

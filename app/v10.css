@@ -1336,3 +1336,30 @@ html:has(body.lock){overflow:hidden}
 @media (max-width:420px){.dlystrip{gap:4px}.dlyd{padding:8px 0;border-radius:12px}.dlyd b{font-size:12.5px}.dlyd small{font-size:9.5px}}
 .wstreak.hot{color:#fff;background:linear-gradient(135deg,#FF7A1F,#FF3D2E)}
 .dlyd.big b{color:#E0A100}
+
+/* ── Long posts + edits ── */
+.pshow{display:inline;padding:0;border:0;background:none;color:var(--accent);font:inherit;font-weight:700;cursor:pointer}
+.edtag{font:600 11.5px/1 var(--body);color:var(--muted);white-space:nowrap}
+.edtag::before{content:"· ";}
+
+/* ── Make a call: a floating pop-up on phones, not a full-height sheet ── */
+@media (max-width:760px){
+  .scrim:has(.modal[aria-label="Make a call"]){align-items:center!important;padding:14px!important;bottom:0}
+  .scrim:has(.modal[aria-label="Make a call"]) .modal.m-compose{
+    width:100%;max-width:420px;min-height:0!important;max-height:min(78dvh,680px);
+    border-radius:28px!important;padding:16px 16px 14px!important;
+    box-shadow:0 30px 80px -20px rgba(0,0,0,.55),0 0 0 1px color-mix(in srgb,var(--accent) 22%,transparent);
+    animation:mcpop .28s cubic-bezier(.2,.9,.3,1.2) both}
+  .modal[aria-label="Make a call"] .mhead{top:-16px!important;margin:-16px -16px 12px!important;padding:14px 16px 12px!important;border-bottom:0!important;
+    background:radial-gradient(120% 140% at 0% 0%,#1F4E86 0%,#0E2747 55%,#0A1B33 100%)!important;color:#fff}
+  .modal[aria-label="Make a call"] .mhead h2{font-size:20px;color:#fff}
+  .modal[aria-label="Make a call"] .mhead .sub{font-size:12px;line-height:1.35;margin-top:2px;color:rgba(255,255,255,.72)}
+  .modal[aria-label="Make a call"] .mhead .ib{background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.2)}
+  .modal[aria-label="Make a call"]{font-size:14px}
+  .modal[aria-label="Make a call"] .seg button,.modal[aria-label="Make a call"] .tgl button{min-height:38px;font-size:13.5px}
+  .modal[aria-label="Make a call"] label{font-size:13px}
+  .modal[aria-label="Make a call"] .field{margin-bottom:12px}
+  .modal[aria-label="Make a call"] .input{min-height:44px}
+}
+@keyframes mcpop{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.modal[aria-label="Make a call"]{animation:none!important}}
