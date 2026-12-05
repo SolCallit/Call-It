@@ -2509,14 +2509,20 @@ function signIn(via,next,opts){if(realAuth())return realLogin(via,opts,next);nex
   toast(['Phantom','Solflare','Backpack'].includes(via)?`${via} connected`:'Signed in. Your wallet is ready');render();next?next():maybeOnboard()}
 
 const CAQ={};
+/* Call target as X (default) or market cap; remembered per device. */
+function TU(){try{return localStorage.getItem('callit.tu')==='mc'?'mc':'x'}catch(_){return 'x'}}
 function callModal(pre,draft){if(!S.connected)return connectModal(()=>callModal(pre,draft));
  modal('Make a call','Buy in and call it. Your entry is stamped at the live market cap when you post.',
  `${kindSeg('meme')}<div class="mcols"><div class="mcl"><div class="field"><label for="ct">Token</label><input id="ct" class="input" placeholder="Paste a contract address or ticker" value="${pre?'$'+pre:''}"></div><div id="cprev"></div><div id="cbuy"></div></div>
- <div class="mcr"><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div class="field"><label for="cg">Target market cap</label><input id="cg" class="input num" inputmode="decimal" placeholder="e.g. 5M"></div>
+ <div class="mcr"><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div class="field"><label for="cg" class="tglab">Target <span class="tunit" role="group" aria-label="Target as">${[['x','X'],['mc','MC']].map(([k,l])=>`<button type="button" data-tu="${k}" class="${TU()===k?'on':''}">${l}</button>`).join('')}</span></label><div class="tgin"><input id="cg" class="input num" inputmode="decimal" placeholder="${TU()==='x'?'e.g. 3':'e.g. 5M'}"><em id="cgu">${TU()==='x'?'X':''}</em></div><span class="hint num" id="cgh"></span></div>
  <div class="field"><label>Time window</label><div class="seg wide tw" id="ch" data-v="7 days">${[['24 hours','24h'],['3 days','3d'],['7 days','7d'],['30 days','30d']].map(([v,l])=>`<button type="button" class="${v==='7 days'?'on':''}" data-hz="${v}">${l}</button>`).join('')}</div></div></div>
  <div class="field"><label for="cx">Why this token?</label><div class="composer2" id="cbox"><textarea id="cx" class="input" maxlength="${PERK().postLen}" placeholder="Your thesis. What do you see that others don't?">${esc(draft||'')}</textarea><div id="cmedia"></div>${attachBar()}</div><span class="hint" id="cn">0 / ${PERK().postLen.toLocaleString()}</span></div>
  <div class="err" id="cerr"></div><button class="btn primary block" id="cpost" disabled>Post call</button></div></div>`,
- m=>{wireKind(m,'meme');let tok=null,sol=PREF.buy||'0.25',skip=false,asell=false,aslp=0;const CD={media:[]};wireAttach($('#cbox',m),CD,()=>{$('#cmedia',m).innerHTML=mediaGrid(CD.media,1);$('#cbox [data-attn]',m).textContent=CD.media.length?CD.media.length+'/4':''});m.querySelectorAll('[data-hz]').forEach(b=>b.onclick=()=>{m.querySelectorAll('[data-hz]').forEach(x=>x.classList.toggle('on',x===b));$('#ch',m).dataset.v=b.dataset.hz});const inp=$('#ct',m),tx=$('#cx',m),post=$('#cpost',m);
+ m=>{wireKind(m,'meme');let tok=null,sol=PREF.buy||'0.25',skip=false,asell=false,atp='50',asl='',apct='100';const CD={media:[]};wireAttach($('#cbox',m),CD,()=>{$('#cmedia',m).innerHTML=mediaGrid(CD.media,1);$('#cbox [data-attn]',m).textContent=CD.media.length?CD.media.length+'/4':''});m.querySelectorAll('[data-hz]').forEach(b=>b.onclick=()=>{m.querySelectorAll('[data-hz]').forEach(x=>x.classList.toggle('on',x===b));$('#ch',m).dataset.v=b.dataset.hz});const inp=$('#ct',m),tx=$('#cx',m),post=$('#cpost',m);
+  const tgHint=()=>{const g=$('#cg',m).value.trim().toUpperCase(),h=$('#cgh',m);if(!h)return;if(!g||!tok){h.textContent='';return}const mc=mcap(tok);
+   if(TU()==='x'){const x=parseFloat(g);h.textContent=x>1?`= ${fmtUsd(mc*x)} MC`:''}else{const n=parseFloat(g)*(g.endsWith('B')?1e9:g.endsWith('M')?1e6:g.endsWith('K')?1e3:1);h.textContent=n>mc?`= ${(n/mc).toFixed(n/mc<10?1:0)}X from now`:''}};
+  m.querySelectorAll('[data-tu]').forEach(b=>b.onclick=()=>{try{localStorage.setItem('callit.tu',b.dataset.tu)}catch(_){}m.querySelectorAll('[data-tu]').forEach(x=>x.classList.toggle('on',x===b));const c=$('#cg',m);c.value='';c.placeholder=b.dataset.tu==='x'?'e.g. 3':'e.g. 5M';$('#cgu',m).textContent=b.dataset.tu==='x'?'X':'';tgHint();c.focus()});
+  $('#cg',m).addEventListener('input',()=>{const c=$('#cg',m);if(TU()==='x')c.value=c.value.replace(/[^0-9.]/g,'');tgHint()});
   const canBuy=()=>tok&&tradable(tok);
   const buyOn=()=>canBuy()&&!skip;
   const drawBuy=()=>{const el=$('#cbuy',m);if(tok&&tok.prelaunch){el.innerHTML=`<div class="buybox"><b>Buying opens at launch</b><p class="hint" style="margin:4px 0 0">$${tok.sym} launches ${esc(tok.prelaunch)}. You can buy and call it then.</p></div>`;return}
@@ -2526,15 +2532,19 @@ function callModal(pre,draft){if(!S.connected)return connectModal(()=>callModal(
    ${skip?'':`<div class="presets">${buyPresets().map(v=>`<button type="button" data-sol="${v}" class="${sol===v?'on':''}">${v} SOL</button>`).join('')}</div>
    <label class="solin"><input id="csol" class="num" inputmode="decimal" value="${esc(sol)}" aria-label="SOL to spend"><button type="button" class="mx" id="cmax">Max</button><span class="muted">SOL</span></label>
    <div class="hint num" style="margin-top:8px">${a&&usdV<1?'<b class="down">Minimum buy is $1</b>':!a?'Enter an amount':tok?`≈ ${fmtUsd(usdV)} · you get ~${fmtAmt(got)} $${tok.sym} · via Jupiter`:`≈ ${fmtUsd(usdV)} · add a token above to see what you get`}</div>`}
-   ${skip?'':`<div class="asell"><label class="skip"><input type="checkbox" id="casell" ${asell?'checked':''}> Auto-sell at my target market cap</label>
-   ${asell?`<div class="aslrow"><span class="hint">Stop loss</span><div class="seg" id="caslp">${[[0,'Off'],[30,'-30%'],[50,'-50%']].map(([v,l])=>`<button type="button" data-aslp="${v}" class="${v===aslp?'on':''}">${l}</button>`).join('')}</div></div><p class="hint" style="margin:6px 0 0">Sells on Jupiter even with Callit closed. Needs a buy of $10+ and a target above.</p>`:''}</div>`}
+   ${skip?'':`<div class="asell"><label class="skip"><input type="checkbox" id="casell" ${asell?'checked':''}> Auto-sell</label>
+   ${asell?`<div class="asgrid">
+    <label class="asbox up"><span>Take profit</span><span class="asin"><b>+</b><input id="catp" class="num" inputmode="decimal" placeholder="10–100" value="${esc(atp)}" aria-label="Take profit percent, 10 to 100"><em>%</em></span></label>
+    <label class="asbox down"><span>Stop loss</span><span class="asin"><b>−</b><input id="casl" class="num" inputmode="decimal" placeholder="Off" value="${esc(asl)}" aria-label="Stop loss percent, 10 to 50, blank for off"><em>%</em></span></label>
+    <label class="asbox"><span>Sell of buy</span><span class="asin"><input id="capct" class="num" inputmode="decimal" placeholder="100" value="${esc(apct)}" aria-label="Percent of your buy to sell"><em>%</em></span></label>
+   </div><p class="hint" style="margin:6px 0 0">Profit +10% to +100%, stop loss −10% to −50% (leave blank for none). Sells on Jupiter even with Callit closed. Needs $10+ in the part you sell.</p>`:''}</div>`}
    <label class="skip"><input type="checkbox" id="cskip" ${skip?'checked':''}> Call without buying (smaller fee share)</label></div>`;
-   const ca=$('#casell',el);if(ca)ca.onchange=e=>{asell=e.target.checked;drawBuy()};el.querySelectorAll('[data-aslp]').forEach(b=>b.onclick=()=>{aslp=+b.dataset.aslp;drawBuy()});
+   const ca=$('#casell',el);if(ca)ca.onchange=e=>{asell=e.target.checked;drawBuy()};[['#catp',v=>atp=v],['#casl',v=>asl=v],['#capct',v=>apct=v]].forEach(([q,f])=>{const x=$(q,el);if(x)x.addEventListener('input',()=>{x.value=x.value.replace(/[^0-9.]/g,'');f(x.value)})});
    const si=$('#csol',el);if(si)si.addEventListener('input',()=>{sol=si.value.replace(/[^0-9.]/g,'');const pos=si.selectionStart;drawBuy();const n=$('#csol',m);n.focus();try{n.setSelectionRange(pos,pos)}catch(_){}check()});
    el.querySelectorAll('[data-sol]').forEach(b=>b.onclick=()=>{sol=b.dataset.sol;drawBuy();check()});
    const cm=$('#cmax',el);if(cm)cm.onclick=e=>{e.preventDefault();sol=maxOf('SOL');drawBuy();check()};
    $('#cskip',el).onchange=e=>{skip=e.target.checked;drawBuy();check()}};
-  const check=()=>{$('#cn',m).textContent=tx.value.length.toLocaleString()+' / '+PERK().postLen.toLocaleString();post.textContent=(tok?buyOn():!skip)?`Buy ${parseFloat(sol)||0} SOL & post call`:'Post call';post.disabled=!(tok&&!tok.prelaunch&&tx.value.trim().length>=10&&(!buyOn()||(parseFloat(sol)>0&&parseFloat(sol)*T.SOL.price>=1)))};
+  const check=()=>{tgHint();$('#cn',m).textContent=tx.value.length.toLocaleString()+' / '+PERK().postLen.toLocaleString();post.textContent=(tok?buyOn():!skip)?`Buy ${parseFloat(sol)||0} SOL & post call`:'Post call';post.disabled=!(tok&&!tok.prelaunch&&tx.value.trim().length>=10&&(!buyOn()||(parseFloat(sol)>0&&parseFloat(sol)*T.SOL.price>=1)))};
   const find=()=>{const raw=inp.value.trim().replace(/^\$/,''),v=raw.toUpperCase();tok=Object.values(T).find(t=>!t.base&&(t.ca.toUpperCase()===v))||Object.values(T).filter(t=>!t.base&&String(t.sym).toUpperCase()===v).sort((a,b)=>(b.vol||0)-(a.vol||0))[0]||null;
    if(!tok&&isMintStr(raw)&&!CAQ[raw]){CAQ[raw]=1;fetchToken(raw).then(x=>{if(x){regLive(x);if(inp.value.trim().replace(/^\$/,'')===raw)find()}}).catch(()=>{})}
    $('#cprev',m).innerHTML=tok?`<div class="preview">${tokav(tok.key)}<div style="flex:1"><b>${esc(tok.name)} $${tok.sym}</b> <span class="chain">${tok.chain}</span><div class="hint num">${tok.prelaunch?'Launches '+esc(tok.prelaunch)+'. Calls open at launch.':'Entry would be <b id="cent" class="num">'+fmtUsd(mcap(tok))+'</b> MC <span class="livedot" title="Updates live"></span>'}</div></div></div>`:(v?`<p class="hint" style="margin-top:-6px">${isMintStr(v.length>30?inp.value.trim():'')?'Looking up this contract address…':'No token found. Paste the contract address, or pick one from Search or the Market.'}</p>`:'');drawBuy();check()};
@@ -2542,17 +2552,22 @@ function callModal(pre,draft){if(!S.connected)return connectModal(()=>callModal(
    fetchToken(k).then(x=>{if(!x||!m.isConnected||!tok||tok.key!==k)return;const prev=mcap(tok);regLive(x);const e=$('#cent',m);if(e)flashSet(e,fmtUsd(mcap(tok)),Math.sign(mcap(tok)-prev))}).catch(()=>{}).finally(()=>{CTB=0})};
   const CTK=setInterval(()=>{if(!m.isConnected)return clearInterval(CTK);if(!document.hidden)refreshTok()},2500);
   inp.addEventListener('input',()=>{find();refreshTok()});tx.addEventListener('input',check);find();refreshTok();
-  post.addEventListener('click',()=>{const g=$('#cg',m).value.trim().toUpperCase(),n=parseFloat(g)*(g.endsWith('B')?1e9:g.endsWith('M')?1e6:g.endsWith('K')?1e3:1);
+  post.addEventListener('click',()=>{const g=$('#cg',m).value.trim().toUpperCase(),tX=TU()==='x'&&g?parseFloat(g):null,n=tX?tX*mcap(tok):parseFloat(g)*(g.endsWith('B')?1e9:g.endsWith('M')?1e6:g.endsWith('K')?1e3:1);
+   if(tX!=null&&!(tX>=1.1&&tX<=1000)){$('#cerr',m).textContent='Target X must be between 1.1X and 1,000X.';return}
    if(g&&!(n>mcap(tok))){$('#cerr',m).textContent='Target must be above the current market cap of '+fmtUsd(mcap(tok))+'.';return}
-   if(buyOn()&&asell&&!g){$('#cerr',m).textContent='Set a target market cap for auto-sell, or untick it.';return}
+   const AS=asell&&buyOn()?{tp:atp===''?0:+atp,sl:asl===''?0:+asl,pct:apct===''?100:+apct}:null;
+   if(AS){if(!AS.tp&&!AS.sl){$('#cerr',m).textContent='Set a take profit or a stop loss for auto-sell, or untick it.';return}
+    if(AS.tp&&!(AS.tp>=10&&AS.tp<=100)){$('#cerr',m).textContent='Take profit must be between +10% and +100%.';return}
+    if(AS.sl&&!(AS.sl>=10&&AS.sl<=50)){$('#cerr',m).textContent='Stop loss must be between −10% and −50%.';return}
+    if(!(AS.pct>=1&&AS.pct<=100)){$('#cerr',m).textContent='Sell between 1% and 100% of your buy.';return}}
    let buy=0;if(buyOn()){const a=parseFloat(sol);if(a>S.bal.SOL){$('#cerr',m).textContent=`You only have ${fmtAmt(S.bal.SOL)} SOL. Lower the amount or deposit more.`;return}
     buy=a*T.SOL.price;if(!REALW()){const got=buy*.995/tok.price;S.bal.SOL-=a;S.bal[tok.key]=(S.bal[tok.key]||0)+got;S.activity.unshift({k:'Bought',d:`${fmtAmt(got)} ${tok.sym} for ${a} SOL`,t:'Just now'})}}
    const solIn=parseFloat(sol),thesis=tx.value.trim(),hz=$('#ch',m).dataset.v,media=CD.media.slice();
    const publish=k=>{C[S.me].calls++;afterPost(k,buy?'':'Call posted');const id=k.id;
-    if(buy)REALW()?realSwap('SOL',tok.key,solIn,`Buy-in for your $${tok.sym} call`,ok=>{if(ok)return;const c=calls.find(x=>x.id===id);if(c){c.buy=0;render()}toast('Buy-in didn\'t go through. Your call is posted without it')},{callRef:id,after:asell&&n>0?r=>autoSellAtTarget(tok.key,r.outAmount,n,aslp):null}):txRun(`Buy-in for your $${tok.sym} call`,null,{instantApprove:1})};
+    if(buy)REALW()?realSwap('SOL',tok.key,solIn,`Buy-in for your $${tok.sym} call`,ok=>{if(ok)return;const c=calls.find(x=>x.id===id);if(c){c.buy=0;render()}toast('Buy-in didn\'t go through. Your call is posted without it')},{callRef:id,after:AS?r=>autoSell(tok.key,r.outAmount,AS):null}):txRun(`Buy-in for your $${tok.sym} call`,null,{instantApprove:1})};
    if(!SYNC()||!isMintStr(tok.key))return publish({id:Date.now(),c:S.me,kind:'meme',t:tok.key,entry:mcap(tok),buy,thesis,media,target:n||null,horizon:hz,ago:'now',likes:0,reposts:0,replies:0,views:1,fresh:true});
    post.disabled=true;post.textContent='Posting…';
-   upMedia(media).then(urls=>API('/api/posts',{body:{kind:'meme',mint:tok.key,body:thesis,media:urls,target_mc:n||null,horizon:hz}}))
+   upMedia(media).then(urls=>API('/api/posts',{body:{kind:'meme',mint:tok.key,body:thesis,media:urls,...(tX?{target_x:tX}:{target_mc:n||null}),horizon:hz}}))
     .then(r=>publish(Object.assign(fromRow({...r.post,handle:S.me}),{buy,fresh:true})))
     .catch(e=>{post.disabled=false;check();$('#cerr',m).textContent=e.message})})})}
 
@@ -2712,7 +2727,14 @@ function orderModal(key,mode){if(!S.connected)return connectModal(()=>orderModal
      Object.assign(o,{inputMint:key,outputMint:SOL_MINT,inputAmount:base,triggerMint:key})}
    }catch(e){err.textContent=e.message;return}
    closeModal();realTx(desc,step=>placeOrder({...o,owner:S.addr,expiresAt},step).then(r=>r.signature),ok=>{if(ok){toast('Order placed');loadOrders(1)}})}})}
-/* Auto-sell at the call's target (ticked in the composer). Runs right after the buy-in lands. */
+/* Auto-sell after a call's buy-in: take profit +tp% and/or stop loss −sl% from the buy price, on pct% of what was bought. */
+function autoSell(key,outBase,o){const t=T[key],dec=decOf(key);if(!t||!t.price||!outBase||dec==null)return;
+ const amt=BigInt(String(outBase))*BigInt(Math.round(o.pct*100))/10000n;if(amt<=0n)return;
+ const usdV=Number(amt)/10**dec*t.price;if(usdV<10)return toast(`Auto-sell skipped: Jupiter needs at least $10 in the part you sell (yours is ${fmtUsd(usdV)})`);
+ const tp=o.tp?t.price*(1+o.tp/100):null,sl=o.sl?t.price*(1-o.sl/100):null;
+ const what=[o.tp?`+${o.tp}%`:'',o.sl?`−${o.sl}%`:''].filter(Boolean).join(' / ');
+ realTx(`Auto-sell ${o.pct<100?o.pct+'% of ':''}$${t.sym} at ${what}`,step=>placeOrder({owner:S.addr,inputMint:key,outputMint:SOL_MINT,inputAmount:String(amt),triggerMint:key,
+  ...(tp&&sl?{kind:'oco',tpPriceUsd:tp,slPriceUsd:sl}:tp?{kind:'single',triggerCondition:'above',triggerPriceUsd:tp}:{kind:'single',triggerCondition:'below',triggerPriceUsd:sl}),expiresAt:Date.now()+30*864e5},step).then(r=>r.signature),ok=>{if(ok){toast(`Auto-sell set at ${what}`);loadOrders(1)}})}
 function autoSellAtTarget(key,outBase,targetMc,slPct){const t=T[key],dec=decOf(key);if(!t||!t.price||!outBase||dec==null)return;
  const mc=mcap(t),usdV=Number(outBase)/10**dec*t.price;if(usdV<10)return toast(`Auto-sell skipped: Jupiter needs a buy of at least $10 (yours was ${fmtUsd(usdV)})`);
  const tp=t.price*targetMc/mc,sl=slPct?t.price*(1-slPct/100):null;

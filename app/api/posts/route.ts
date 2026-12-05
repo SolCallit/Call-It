@@ -207,7 +207,10 @@ export async function POST(req: Request) {
     if (body.length < 10) return json({ error: 'Say why, in at least 10 characters.' }, 400);
     const [t] = await jupMany([b.mint]).catch(() => []);
     if (!t || !t.mc) return json({ error: "Couldn't price this token right now. Try again in a moment." }, 422);
-    const target = num(b.target_mc);
+    // Target as an X (2X, 5X…) is stamped against the server's entry; otherwise a market cap.
+    const tx = num(b.target_x);
+    if (tx != null && !(tx >= 1.1 && tx <= 1000)) return json({ error: 'Target X must be between 1.1X and 1,000X.' }, 400);
+    const target = tx != null ? Math.round(t.mc * tx) : num(b.target_mc);
     if (target != null && !(target > t.mc)) return json({ error: 'Target must be above the current market cap.' }, 400);
     Object.assign(row, {
       mint: t.mint, token_sym: str(t.sym, 20), token_name: str(t.name, 60), chain: 'Solana',

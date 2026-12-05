@@ -48,6 +48,8 @@ export const DOCS_MD = `# Callit Docs
 ## Features
 
 ### Home
+When you make a call you set the **target as an X** (3X, 10X…, stamped against your entry) or as a **market cap**. **Auto-sell** takes your own numbers: a take profit from **+10% to +100%**, a stop loss from **−10% to −50%** (either or both) and how much of your buy to sell. It runs on Jupiter even with Callit closed and needs $10+ in the part you sell.
+
 Posts can be up to **4,000 characters** (25,000 with Premium); long ones show the start with **Show more**. You can **edit** a post for **10 minutes** after posting (to fix a typo), up to 5 times, and it shows **Edited**. On a call only the words change: the token, entry and target stay as stamped. Posted the wrong token? Delete the call and post it again. Anyone can **pin** one of their posts to the top of their profile.
 
 Your feed: **For you**, **Following** and **Community**. Posts, calls with live entry vs now, position and profit for callers who bought in, likes, reposts, replies, quotes, bookmarks and @mentions / #tags.

@@ -1405,3 +1405,28 @@ html:has(body.lock){overflow:hidden}
   .m-post .mcr .field textarea{min-height:190px}
   .m-post:has(.mcols)>.kseg{max-width:520px}
 }
+
+/* ── Auto-sell: type your own take profit, stop loss and how much to sell ── */
+.asgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.asbox{display:flex;flex-direction:column;gap:6px;padding:10px 10px 9px;border-radius:16px;background:var(--bg);border:1px solid var(--line);cursor:text;min-width:0}
+.asbox>span:first-child{font:700 11.5px/1 var(--body);color:var(--muted);letter-spacing:.02em}
+.asbox.up>span:first-child{color:var(--up,#22C55E)}
+.asbox.down>span:first-child{color:var(--down,#EF4444)}
+.asin{display:flex;align-items:baseline;gap:3px;min-width:0}
+.asin b{font:800 18px/1 var(--display)}
+.asbox.up .asin b{color:var(--up,#22C55E)}
+.asbox.down .asin b{color:var(--down,#EF4444)}
+.asin input{flex:1;min-width:0;width:100%;border:0;background:none;outline:none;padding:0;font:800 20px/1.1 var(--display);color:var(--text)}
+.asin input::placeholder{color:var(--muted);opacity:.55;font-weight:600;font-size:15px}
+.asin em{font-style:normal;font:700 12px/1 var(--body);color:var(--muted);white-space:nowrap}
+.asbox:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 16%,transparent)}
+
+/* ── Call target as X or MC ── */
+.tglab{display:flex!important;align-items:center;justify-content:space-between;gap:8px}
+.tunit{display:inline-flex;padding:2px;border-radius:999px;background:var(--bg2);border:1px solid var(--line)}
+.tunit button{border:0;background:none;padding:3px 10px;border-radius:999px;font:800 11.5px/1.2 var(--body);color:var(--muted);cursor:pointer}
+.tunit button.on{background:var(--text);color:var(--bg)}
+.tgin{position:relative}
+.tgin input{padding-right:34px}
+.tgin em{position:absolute;right:14px;top:50%;transform:translateY(-50%);font:800 15px/1 var(--display);font-style:normal;color:var(--muted);pointer-events:none}
+#cgh{display:block;min-height:16px;margin-top:4px}
