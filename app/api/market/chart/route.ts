@@ -1,6 +1,6 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
 import { candles, isMint, livePool, tokenPools, TIMEFRAMES, type Tf } from '@/lib/market/sources';
-import { isIndexed, poolSwaps, toCandles } from '@/lib/market/swaps';
+import { isIndexed, poolSwaps, syncPool, toCandles } from '@/lib/market/swaps';
 
 export const runtime = 'nodejs';
 export const maxDuration = 30;
@@ -30,7 +30,11 @@ export async function GET(req: Request) {
     // Only index a pool the token's own pool list confirms: never an arbitrary address from the URL.
     const known = (await tokenPools(mint)).some((x) => x.address === live);
     const since = Date.now() - Math.min(3 * 864e5, bucket * 1000 * 600);
-    const sw = known && (!lite || (await isIndexed(live))) ? await poolSwaps(live, mint, since) : null;
+    // Already indexed: answer from stored swaps now and catch up in the background, so opening a chart never
+    // waits on Helius. A new pool is indexed inline once (full charts only), then it's fast from then on.
+    const indexed = known && (await isIndexed(live));
+    const sw = indexed ? await poolSwaps(live, mint, since, 5000, false) : known && !lite ? await poolSwaps(live, mint, since) : null;
+    if (indexed) after(() => syncPool(live, mint).then(() => undefined));
     if (sw?.length) own = toCandles(sw, bucket);
   }
   // Our own data covers what's on screen: no third-party call at all. Otherwise GeckoTerminal adds older history.

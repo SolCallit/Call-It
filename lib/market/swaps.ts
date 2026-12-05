@@ -143,7 +143,13 @@ export async function syncPool(pool: string, mint: string): Promise<boolean> {
     if (Math.random() < 0.05) await db.from('pool_swaps').delete().eq('pool', pool).lt('t', new Date(Date.now() - KEEP_MS).toISOString());
   })();
   inflight.set(pool, run);
-  try { await run; return true; } catch (e) { console.error('[swaps] sync failed', pool, (e as Error).message); return false; } finally { inflight.delete(pool); }
+  try { await run; return true; } catch (e) {
+    const msg = (e as Error).message;
+    // Helius rate limit: stop every sync on this instance for a bit instead of hammering it chart by chart.
+    if (/rpc_http_429/.test(msg)) { if (Date.now() >= offUntil) console.warn('[swaps] Helius 429, pausing sync 30s'); offUntil = Date.now() + 30_000; }
+    else console.error('[swaps] sync failed', pool, msg);
+    return false;
+  } finally { inflight.delete(pool); }
 }
 
 /** Is this pool already being indexed? (A pool_sync row exists.) Cached a minute. Never starts indexing. */
@@ -160,9 +166,11 @@ export async function isIndexed(pool: string): Promise<boolean> {
   return v;
 }
 
-/** Recent swaps on a pool, oldest first. null = indexer unavailable (caller falls back to GeckoTerminal). */
-export async function poolSwaps(pool: string, mint: string, sinceMs: number, limit = 5000): Promise<Swap[] | null> {
-  if (!(await syncPool(pool, mint))) return null;
+/** Recent swaps on a pool, oldest first. null = indexer unavailable (caller falls back to GeckoTerminal).
+ *  wait=false: answer from what's already stored right away and leave syncing to the caller (background). */
+export async function poolSwaps(pool: string, mint: string, sinceMs: number, limit = 5000, wait = true): Promise<Swap[] | null> {
+  // A failed sync (rate limit) still serves what's stored: a slightly old chart beats an empty one.
+  if (wait && !(await syncPool(pool, mint)) && !(await isIndexed(pool))) return null;
   const db = supabaseAdmin();
   if (!db) return null;
   const { data, error } = await db.from('pool_swaps').select('sig,t,side,px,usd,amt,who').eq('pool', pool)
