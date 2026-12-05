@@ -2448,9 +2448,11 @@ const MKIND={'Log out of Callit?':['confirm','logout','danger'],'Clear all bookm
  'High price impact':['confirm','market','warn'],'Confirm upgrade':['confirm','verified','accent'],
  'Withdraw':['wallet','send'],'Withdraw privately':['wallet','lock'],'Deposit':['wallet','wallet'],'Custom buy amount':['wallet','swap'],'Export your private key':['wallet','lock'],'Swap settings':['wallet','cog'],
  'Share':['share'],'Install Callit':['share'],
- 'Make a call':['compose'],'New message':['compose'],'Start a chat':['compose'],'New group':['compose'],'Edit group':['compose'],'Edit profile':['compose'],'Give feedback':['compose']};
+ 'Make a call':['compose'],'New post':['compose'],'Quote':['compose'],'New message':['compose'],'Start a chat':['compose'],'New group':['compose'],'Edit group':['compose'],'Edit profile':['compose'],'Give feedback':['compose']};
+/* The three post composers share Callit's own composer look (app/v10.css .m-post). */
+const POSTM=new Set(['Make a call','New post','Quote']);
 function modal(title,sub,body,onMount){const [k,icn,tone]=MKIND[title]||['std'],badge=icn?`<span class="mkic ${tone||''}" aria-hidden="true">${ic(icn,k==='confirm'?24:18)}</span>`:'';
- $('#modal').innerHTML=`<div class="scrim" data-act="close"><div class="modal m-${k}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="mhead">${k==='wallet'?badge:''}<div class="mht">${k==='confirm'?badge:''}<h2>${title}</h2>${sub?`<p class="sub">${sub}</p>`:''}</div><button class="ib" data-act="close" aria-label="Close">${ic('x',18)}</button></div>${body}</div></div>`;
+ $('#modal').innerHTML=`<div class="scrim" data-act="close"><div class="modal m-${k}${POSTM.has(title)?' m-post':''}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="mhead">${k==='wallet'?badge:''}<div class="mht">${k==='confirm'?badge:''}<h2>${title}</h2>${sub?`<p class="sub">${sub}</p>`:''}</div><button class="ib" data-act="close" aria-label="Close">${ic('x',18)}</button></div>${body}</div></div>`;
  onMount&&onMount($('#modal .modal'));skin($('#modal'));const f=$('#modal input,#modal textarea');f&&f.focus()}
 function skin(root){(root||document).querySelectorAll('select.input:not([data-skinned])').forEach(sel=>{sel.dataset.skinned=1;sel.hidden=true;
  const b=document.createElement('button');b.type='button';b.className='input cselect';b.setAttribute('aria-haspopup','listbox');
@@ -2509,11 +2511,11 @@ function signIn(via,next,opts){if(realAuth())return realLogin(via,opts,next);nex
 const CAQ={};
 function callModal(pre,draft){if(!S.connected)return connectModal(()=>callModal(pre,draft));
  modal('Make a call','Buy in and call it. Your entry is stamped at the live market cap when you post.',
- `${kindSeg('meme')}<div class="field"><label for="ct">Token</label><input id="ct" class="input" placeholder="Paste a contract address or ticker" value="${pre?'$'+pre:''}"></div><div id="cprev"></div><div id="cbuy"></div>
- <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div class="field"><label for="cg">Target market cap</label><input id="cg" class="input num" inputmode="decimal" placeholder="e.g. 5M"></div>
+ `${kindSeg('meme')}<div class="mcols"><div class="mcl"><div class="field"><label for="ct">Token</label><input id="ct" class="input" placeholder="Paste a contract address or ticker" value="${pre?'$'+pre:''}"></div><div id="cprev"></div><div id="cbuy"></div></div>
+ <div class="mcr"><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div class="field"><label for="cg">Target market cap</label><input id="cg" class="input num" inputmode="decimal" placeholder="e.g. 5M"></div>
  <div class="field"><label>Time window</label><div class="seg wide tw" id="ch" data-v="7 days">${[['24 hours','24h'],['3 days','3d'],['7 days','7d'],['30 days','30d']].map(([v,l])=>`<button type="button" class="${v==='7 days'?'on':''}" data-hz="${v}">${l}</button>`).join('')}</div></div></div>
  <div class="field"><label for="cx">Why this token?</label><div class="composer2" id="cbox"><textarea id="cx" class="input" maxlength="${PERK().postLen}" placeholder="Your thesis. What do you see that others don't?">${esc(draft||'')}</textarea><div id="cmedia"></div>${attachBar()}</div><span class="hint" id="cn">0 / ${PERK().postLen.toLocaleString()}</span></div>
- <div class="err" id="cerr"></div><button class="btn primary block" id="cpost" disabled>Post call</button>`,
+ <div class="err" id="cerr"></div><button class="btn primary block" id="cpost" disabled>Post call</button></div></div>`,
  m=>{wireKind(m,'meme');let tok=null,sol=PREF.buy||'0.25',skip=false,asell=false,aslp=0;const CD={media:[]};wireAttach($('#cbox',m),CD,()=>{$('#cmedia',m).innerHTML=mediaGrid(CD.media,1);$('#cbox [data-attn]',m).textContent=CD.media.length?CD.media.length+'/4':''});m.querySelectorAll('[data-hz]').forEach(b=>b.onclick=()=>{m.querySelectorAll('[data-hz]').forEach(x=>x.classList.toggle('on',x===b));$('#ch',m).dataset.v=b.dataset.hz});const inp=$('#ct',m),tx=$('#cx',m),post=$('#cpost',m);
   const canBuy=()=>tok&&tradable(tok);
   const buyOn=()=>canBuy()&&!skip;

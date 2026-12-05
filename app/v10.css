@@ -1342,24 +1342,66 @@ html:has(body.lock){overflow:hidden}
 .edtag{font:600 11.5px/1 var(--body);color:var(--muted);white-space:nowrap}
 .edtag::before{content:"· ";}
 
-/* ── Make a call: a floating pop-up on phones, not a full-height sheet ── */
+/* ── Post composers (Make a call · New post · Quote): Callit's own look ──
+   Navy header with a soft glow and the megaphone, tinted body, glowing fields, a raised pill to post.
+   Phones: a floating pop-up. Desktop: a wide landscape card; a meme call splits into two columns. */
+.modal.m-post{--mp-pad:22px;border-radius:28px!important;overflow:auto;overscroll-behavior:contain;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 6%,var(--bg)) 0%,var(--bg) 260px)!important;
+  box-shadow:0 40px 100px -30px rgba(4,14,32,.65),0 0 0 1px color-mix(in srgb,var(--accent) 20%,transparent)!important;
+  animation:mpin .3s cubic-bezier(.2,.9,.3,1.15) both}
+.m-post .mhead{position:sticky!important;z-index:6;top:calc(-1 * var(--mp-pad))!important;
+  margin:calc(-1 * var(--mp-pad)) calc(-1 * var(--mp-pad)) 16px!important;padding:18px 22px 16px 76px!important;
+  border:0!important;color:#fff;overflow:hidden;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+  background:radial-gradient(90% 160% at 100% 0%,rgba(77,168,255,.38) 0%,transparent 55%),radial-gradient(70% 130% at 0% 110%,rgba(124,92,255,.3) 0%,transparent 60%),linear-gradient(135deg,#123A6B 0%,#0B2142 55%,#081733 100%)!important}
+.m-post .mhead::before{content:"";position:absolute;left:20px;top:50%;width:42px;height:42px;transform:translateY(-50%);border-radius:14px;
+  background:url(/mega-white.png) center/24px no-repeat,linear-gradient(145deg,rgba(255,255,255,.24),rgba(255,255,255,.06));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 6px 18px rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.2)}
+.m-post .mhead::after{content:"";position:absolute;right:-50px;top:-70px;width:200px;height:200px;border-radius:50%;
+  background:radial-gradient(circle,rgba(255,255,255,.13),transparent 65%);pointer-events:none}
+.m-post .mhead .mht{position:relative;z-index:1}
+.m-post .mhead h2{color:#fff!important;font-size:21px;letter-spacing:-.01em}
+.m-post .mhead .sub{color:rgba(255,255,255,.76)!important;font-size:12.5px;line-height:1.4;margin-top:3px;max-width:56ch}
+.m-post .mhead .ib{position:relative;z-index:1;background:rgba(255,255,255,.12)!important;color:#fff!important;border:1px solid rgba(255,255,255,.22)!important;box-shadow:none!important}
+.m-post .mhead .ib:hover{background:rgba(255,255,255,.22)!important}
+.m-post .input{border-radius:16px;border:1px solid color-mix(in srgb,var(--accent) 14%,var(--line));background:color-mix(in srgb,var(--bg2) 85%,var(--bg));transition:border-color .15s,box-shadow .15s}
+.m-post .input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 18%,transparent)}
+.m-post .composer2{border-radius:18px;transition:box-shadow .15s}
+.m-post .composer2:focus-within{box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 16%,transparent)}
+.m-post #cbuy{border-radius:22px;background:linear-gradient(160deg,color-mix(in srgb,var(--accent) 8%,var(--bg2)),var(--bg2));border:1px solid color-mix(in srgb,var(--accent) 18%,var(--line))}
+.m-post label{font-weight:700;letter-spacing:.01em}
+.m-post #cpost{height:54px;border-radius:999px;font-size:16px;font-weight:800;letter-spacing:.01em;border:0;margin-top:4px;
+  background:linear-gradient(180deg,#2E7BEA,#1557C4)!important;color:#fff!important;box-shadow:0 5px 0 #0E3F94,0 14px 28px -10px rgba(21,87,196,.7);
+  transition:transform .12s,box-shadow .12s,filter .12s}
+.m-post #cpost:hover:not(:disabled){transform:translateY(-1px);filter:brightness(1.07)}
+.m-post #cpost:active:not(:disabled){transform:translateY(4px);box-shadow:0 1px 0 #0E3F94,0 6px 14px -8px rgba(21,87,196,.7)}
+.m-post #cpost:disabled{background:color-mix(in srgb,var(--muted) 30%,var(--bg2))!important;box-shadow:none;color:var(--muted)!important}
+@keyframes mpin{from{opacity:0;transform:translateY(16px) scale(.97)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.modal.m-post{animation:none!important}}
+
+/* Phones: a floating pop-up, not a full-height sheet. */
 @media (max-width:760px){
-  .scrim:has(.modal[aria-label="Make a call"]){align-items:center!important;padding:14px!important;bottom:0}
-  .scrim:has(.modal[aria-label="Make a call"]) .modal.m-compose{
-    width:100%;max-width:420px;min-height:0!important;max-height:min(78dvh,680px);
-    border-radius:28px!important;padding:16px 16px 14px!important;
-    box-shadow:0 30px 80px -20px rgba(0,0,0,.55),0 0 0 1px color-mix(in srgb,var(--accent) 22%,transparent);
-    animation:mcpop .28s cubic-bezier(.2,.9,.3,1.2) both}
-  .modal[aria-label="Make a call"] .mhead{top:-16px!important;margin:-16px -16px 12px!important;padding:14px 16px 12px!important;border-bottom:0!important;
-    background:radial-gradient(120% 140% at 0% 0%,#1F4E86 0%,#0E2747 55%,#0A1B33 100%)!important;color:#fff}
-  .modal[aria-label="Make a call"] .mhead h2{font-size:20px;color:#fff}
-  .modal[aria-label="Make a call"] .mhead .sub{font-size:12px;line-height:1.35;margin-top:2px;color:rgba(255,255,255,.72)}
-  .modal[aria-label="Make a call"] .mhead .ib{background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.2)}
-  .modal[aria-label="Make a call"]{font-size:14px}
-  .modal[aria-label="Make a call"] .seg button,.modal[aria-label="Make a call"] .tgl button{min-height:38px;font-size:13.5px}
-  .modal[aria-label="Make a call"] label{font-size:13px}
-  .modal[aria-label="Make a call"] .field{margin-bottom:12px}
-  .modal[aria-label="Make a call"] .input{min-height:44px}
+  .scrim:has(.m-post){align-items:center!important;padding:14px!important;bottom:0}
+  .scrim:has(.m-post) .modal.m-post{--mp-pad:16px;width:100%;max-width:430px;min-height:0!important;max-height:min(80dvh,700px);padding:16px 16px 14px!important}
+  .m-post .mhead{padding:14px 16px 13px 64px!important}
+  .m-post .mhead::before{left:14px;width:36px;height:36px;border-radius:12px;background-size:20px,auto}
+  .m-post .mhead h2{font-size:19px}
+  .m-post .mhead .sub{font-size:12px}
+  .m-post .field{margin-bottom:12px}
+  .m-post .seg button,.m-post .tgl button{min-height:38px;font-size:13.5px}
+  .m-post #cpost{height:50px}
 }
-@keyframes mcpop{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){.modal[aria-label="Make a call"]{animation:none!important}}
+
+/* Desktop: a wide, landscape card. */
+@media (min-width:761px){
+  .scrim:has(.m-post){align-items:center!important}
+  .scrim:has(.m-post) .modal.m-post{--mp-pad:24px;width:min(760px,calc(100vw - 48px))!important;max-width:none!important;min-height:0!important;max-height:min(84vh,760px);padding:24px!important}
+  .m-post .mhead{padding:22px 26px 18px 84px!important}
+  .m-post .mhead::before{left:24px;width:44px;height:44px}
+  .m-post .mhead h2{font-size:23px}
+  /* A meme call: token and buy-in on the left; target, thesis and post on the right. */
+  .scrim:has(.m-post .mcols) .modal.m-post{width:min(1060px,calc(100vw - 48px))!important}
+  .m-post .mcols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
+  .m-post .mcr{display:flex;flex-direction:column}
+  .m-post .mcr .field textarea{min-height:190px}
+  .m-post:has(.mcols)>.kseg{max-width:520px}
+}
