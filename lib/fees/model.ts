@@ -155,6 +155,25 @@ export const cashbackMinPoints = () => num(process.env.CASHBACK_MIN_POINTS, 1000
  */
 export const POINTS = { perUsd: 1, perTradeCap: 10000, qualified: 100 };
 
+/**
+ * Daily check-in + daily quests (Dec 2026). UTC days.
+ * Check-in: day N of a 7-day run pays N × 5 (5, 10 … 35 = 140 a week); miss a day and it starts over at day 1,
+ * finish day 7 and the next run starts at day 1. Quests are checked against verified actions that day.
+ * Neither counts toward the Callerboard rank (showing up shouldn't outrank calling), but both count as season points.
+ * CHECKIN_NEEDS_TRADE=0 lets accounts check in before their first $5 trade (on by default: stops empty alt farms).
+ */
+export const DAILY = {
+  base: () => Math.max(1, Math.round(num(process.env.CHECKIN_BASE_POINTS, 5))),
+  days: 7,
+  needsTrade: () => process.env.CHECKIN_NEEDS_TRADE !== '0',
+  activateUsd: 5,
+  quests: [
+    { id: 'trade', title: 'Trade $5 or more on Callit', pts: 15, icon: 'swap' },
+    { id: 'buycall', title: 'Buy someone’s call', pts: 15, icon: 'market' },
+    { id: 'call', title: 'Make a call and buy into it', pts: 20, icon: 'target' },
+  ] as { id: 'trade' | 'buycall' | 'call'; title: string; pts: number; icon: string }[],
+};
+
 /** Points for a piece of tester feedback an admin marks as valid (FEEDBACK_POINTS, default 25). One award per report. */
 export const feedbackPoints = () => Math.max(0, Math.round(num(process.env.FEEDBACK_POINTS, 25)));
 

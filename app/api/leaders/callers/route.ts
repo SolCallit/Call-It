@@ -11,9 +11,12 @@ export const dynamic = 'force-dynamic';
  * (posts.target_at / posts.peak_x), so a token dumping later never turns a win back into a loss and
  * the board doesn't reshuffle on every price tick.
  *
- * Order: confidence-adjusted win rate (Wilson lower bound, so 9 of 10 outranks 1 of 1), then verified
- * points, then number of calls, then handle. Live average return is shown but never decides the order.
+ * Order: points earned in the window first (calls, trading, invites, bonuses; daily check-in and quest
+ * points are left out so showing up can't outrank calling), then confidence-adjusted win rate (Wilson lower
+ * bound, so 9 of 10 outranks 1 of 1), then calls, then handle. Live average return never decides the order.
+ * streak = wins in a row on the caller's latest calls (a call under 7 days old that hasn't won yet is skipped).
  */
+const DAILY_REF = /^(ci|qd):/; // daily check-in + daily quest points
 function wilson(wins: number, n: number): number {
   if (!n) return 0;
   const z = 1.96, p = wins / n;
@@ -45,7 +48,7 @@ export async function GET(req: Request) {
     const l = await jupMany(mints.slice(i, i + 50)).catch(() => []);
     l.forEach((t) => { if (t.mc) mc.set(t.mint, t.mc); if (t.price) px.set(t.mint, t.price); });
   }
-  type Agg = { calls: number; wins: number; sum: number; priced: number; best: number; pnl: number };
+  type Agg = { calls: number; wins: number; sum: number; priced: number; best: number; pnl: number; streak: number; broke: boolean };
   const by = new Map<string, Agg>();
   for (const p of posts) {
     const entry = Number(p.entry_mc);
@@ -57,11 +60,14 @@ export async function GET(req: Request) {
     const perf = now ? (now / entry - 1) * 100 : null;
     const peakPerf = Math.max(peakX ? (peakX - 1) * 100 : -100, perf ?? -100);
     const target = Number(p.target_mc) || 0;
-    const a = by.get(p.profile_id) || { calls: 0, wins: 0, sum: 0, priced: 0, best: -100, pnl: 0 };
+    const a = by.get(p.profile_id) || { calls: 0, wins: 0, sum: 0, priced: 0, best: -100, pnl: 0, streak: 0, broke: false };
     a.calls++;
     a.best = Math.max(a.best, peakPerf);
     if (perf != null) { a.sum += perf; a.priced++; }
-    if (p.target_at || (target && now && now >= target) || peakPerf >= 50) a.wins++;
+    const won = !!p.target_at || (!!target && !!now && now >= target) || peakPerf >= 50;
+    if (won) a.wins++;
+    // Posts come newest first: count wins until the first settled loss.
+    if (!a.broke) { if (won) a.streak++; else if (Date.now() - Date.parse(p.created_at) > 7 * 864e5) a.broke = true; }
     by.set(p.profile_id, a);
   }
   const ids = [...by.keys()];
@@ -100,12 +106,18 @@ export async function GET(req: Request) {
   const { data: fol } = handles.length ? await db.from('follows').select('target_handle').in('target_handle', handles).limit(20000) : { data: [] };
   const fc = new Map<string, number>();
   (fol || []).forEach((f) => fc.set(f.target_handle, (fc.get(f.target_handle) || 0) + 1));
-  // Verified points (migration 0015). Empty until it has run.
-  const { data: pb } = await db.rpc('points_board', { p_since: new Date(0).toISOString(), p_limit: 2000 });
-  const pts = new Map(((pb || []) as { handle: string; pts: number }[]).map((r) => [r.handle, Math.floor(Number(r.pts))]));
+  // Verified points: all-time total (drives the tier badge) and points earned in this window (drives the rank).
+  const since = days ? new Date(Date.now() - days * 864e5).toISOString() : new Date(0).toISOString();
+  const { data: pr } = await db.from('points').select('profile_id, amount, ref, created_at').in('profile_id', ids).neq('kind', 'creator').limit(50000);
+  const xpBy = new Map<string, number>(), winBy = new Map<string, number>();
+  for (const r of (pr || []) as { profile_id: string; amount: number; ref: string; created_at: string }[]) {
+    const v = Number(r.amount) || 0;
+    xpBy.set(r.profile_id, (xpBy.get(r.profile_id) || 0) + v);
+    if (r.created_at >= since && !DAILY_REF.test(r.ref || '')) winBy.set(r.profile_id, (winBy.get(r.profile_id) || 0) + v);
+  }
   const callers = (profs || []).map((p) => {
     const a = by.get(p.id)!;
-    return { handle: p.handle as string, display_name: p.display_name, avatar_url: p.avatar_url, calls: a.calls, win: Math.round((a.wins / a.calls) * 100), avg: a.priced ? Math.round((a.sum / a.priced) * 10) / 10 : 0, best: Math.round(a.best * 10) / 10, pnl: Math.round(a.pnl * 100) / 100, followers: fc.get(p.handle) || 0, pts: pts.get(p.handle as string) ?? 0, score: Math.round(wilson(a.wins, a.calls) * 1e4) };
-  }).sort((x, y) => y.score - x.score || y.pts - x.pts || y.calls - x.calls || x.handle.localeCompare(y.handle));
+    return { handle: p.handle as string, display_name: p.display_name, avatar_url: p.avatar_url, calls: a.calls, win: Math.round((a.wins / a.calls) * 100), avg: a.priced ? Math.round((a.sum / a.priced) * 10) / 10 : 0, best: Math.round(a.best * 10) / 10, pnl: Math.round(a.pnl * 100) / 100, followers: fc.get(p.handle) || 0, pts: Math.floor(winBy.get(p.id) || 0), xp: Math.floor(xpBy.get(p.id) || 0), streak: a.streak, score: Math.round(wilson(a.wins, a.calls) * 1e4) };
+  }).sort((x, y) => y.pts - x.pts || y.score - x.score || y.win - x.win || y.calls - x.calls || x.handle.localeCompare(y.handle));
   return NextResponse.json({ callers }, { headers: { 'cache-control': 'public, s-maxage=15, stale-while-revalidate=60' } });
 }

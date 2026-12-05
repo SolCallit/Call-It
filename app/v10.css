@@ -1304,3 +1304,35 @@ html:has(body.lock){overflow:hidden}
 .prem .pstake{grid-template-columns:1fr}
 .prem .pstake div{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 10px}
 .prem .pstake small{flex-basis:100%;margin-top:0}
+
+/* ── Callerboard: win streak chip ── */
+.wstreak{display:inline-flex;align-items:center;gap:2px;margin-left:6px;height:20px;padding:0 7px;border-radius:999px;font:800 11px/1 var(--body);color:#FFB547;background:color-mix(in srgb,#FF8A1F 16%,transparent);white-space:nowrap}
+.wstreak.hot{color:#FFD166;background:color-mix(in srgb,#FF5A1F 26%,transparent);box-shadow:0 0 12px color-mix(in srgb,#FF7A1F 45%,transparent)}
+.rftab td b{font-weight:800}
+
+/* ── Daily check-in + quests ── */
+.ptsdaily{position:relative;z-index:1;margin-bottom:10px}
+.dly{display:flex;flex-direction:column;gap:12px}
+.dlystrip{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.dlyd{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 2px;border-radius:16px;background:var(--bg2);border:1px solid var(--line);color:var(--muted);min-width:0}
+.dlyd small{font:700 10.5px/1 var(--body);white-space:nowrap}
+.dlyd b{font:800 14px/1 var(--display);color:var(--text)}
+.dlyd span{height:16px;display:grid;place-items:center;font-size:14px}
+.dlyd.done{background:color-mix(in srgb,var(--up,#22C55E) 14%,var(--bg2));border-color:color-mix(in srgb,var(--up,#22C55E) 40%,transparent);color:var(--up,#22C55E)}
+.dlyd.now{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 35%,transparent);color:var(--accent)}
+.dlyd.big b{color:#FFD75A}
+.dlybtn{height:48px;font-size:15px}
+.dlynote{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:16px;background:var(--bg2);border:1px solid var(--line);color:var(--muted);font-size:13px}
+.dlynote span{flex:1}
+.dlyqh{display:flex;justify-content:space-between;align-items:baseline;margin-top:4px}
+.dlyq{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:16px;background:var(--bg2);border:1px solid var(--line)}
+.dlyq .grow{display:flex;flex-direction:column;gap:3px;min-width:0}
+.dlyq b{font-size:14px}
+.dlyq small{color:var(--accent);font-weight:700}
+.dlyq .btn{flex:none;width:auto}
+.dlyqi{width:34px;height:34px;flex:none;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent)}
+.dlyq.claimed{opacity:.7}
+.dlyok{display:inline-flex;align-items:center;gap:4px;font:700 12px/1 var(--body);color:var(--up,#22C55E);white-space:nowrap}
+@media (max-width:420px){.dlystrip{gap:4px}.dlyd{padding:8px 0;border-radius:12px}.dlyd b{font-size:12.5px}.dlyd small{font-size:9.5px}}
+.wstreak.hot{color:#fff;background:linear-gradient(135deg,#FF7A1F,#FF3D2E)}
+.dlyd.big b{color:#E0A100}
