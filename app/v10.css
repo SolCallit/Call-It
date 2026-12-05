@@ -1430,3 +1430,26 @@ html:has(body.lock){overflow:hidden}
 .tgin input{padding-right:34px}
 .tgin em{position:absolute;right:14px;top:50%;transform:translateY(-50%);font:800 15px/1 var(--display);font-style:normal;color:var(--muted);pointer-events:none}
 #cgh{display:block;min-height:16px;margin-top:4px}
+
+/* ---------- Dec 5: hidden scrollbars on every column (still scrolls by wheel, touch and keys) ---------- */
+html,body,*{scrollbar-width:none}
+html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:none;width:0;height:0}
+
+/* ---------- Dec 5: chart card with its own frame, toolbar as small raised pill buttons ---------- */
+.chcard{border:1.5px solid color-mix(in srgb,var(--hi) 38%,var(--line));border-radius:18px;
+ box-shadow:0 0 0 4px color-mix(in srgb,var(--hi) 7%,transparent),0 10px 28px -18px color-mix(in srgb,var(--hi) 60%,transparent)}
+.chcard .lchart{border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.chcard.lfull{border:0;box-shadow:none}
+.ctool,.cbot{gap:5px;padding:8px 10px}
+.ctool button,.cbot button{border:1.5px solid var(--line);background:var(--bg2);color:var(--muted);
+ font:700 12px var(--body);padding:3px 9px;min-height:26px;border-radius:999px;
+ box-shadow:0 2px 0 var(--line);transition:transform .12s,box-shadow .12s,background .12s,color .12s}
+.ctool button:hover,.cbot button:hover{color:var(--text);transform:translateY(-1px);box-shadow:0 3px 0 var(--line)}
+.ctool button:active,.cbot button:active{transform:translateY(1px);box-shadow:0 0 0 var(--line)}
+.ctool button.on,.cbot button.on{background:var(--hi);border-color:var(--hi);color:#fff;box-shadow:0 2px 0 color-mix(in srgb,var(--hi) 55%,#000)}
+.ctool button svg{width:15px;height:15px}
+.ctool .cfx{font-size:13px}
+.cpm{gap:3px}
+.cpm button{padding:3px 9px}
+.csep{width:2px;height:18px;margin:0 4px;border-radius:2px;background:var(--line)}
+.ctool .csrc{font-size:11.5px}
