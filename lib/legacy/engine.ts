@@ -1511,8 +1511,16 @@ function vLiveToken(t){const key=t.key,tr=S.watch.has(key),on=calls.filter(k=>k.
  <div id="lheat">${heatCard(t)}</div>${(sc=>`<details class="card sfcard" data-sf ${(SFOPEN==null?sc.bad:SFOPEN)?'open':''}><summary><h3>Safety check</h3><span class="sfbadge ${!sc.n?'unk':sc.bad?(sc.ok>=sc.n-1&&!(t.L&&t.L.audit&&t.L.audit.sus)?'warn':'bad'):'ok'}">${sc.n?`${sc.ok}/${sc.n} passed`:'No data'}</span><span class="sfchev" aria-hidden="true">${ic('down',18)}</span></summary><div class="sflist">${liveSafety(t)}${taxRows(t)}</div><p class="hint" style="margin:10px 0 0">From Jupiter's token audit. Not a guarantee. Always size your bets.</p></details>`)(sfScore(t))}</section></div>`}
 /* Token page sections. Panels are all rendered and just shown/hidden, so the chart never reloads. */
 /* ---------- Switch token: ‹ › through the list you were browsing, or open the list to jump ---------- */
+/* Is this token a spot/perp asset (majors, stocks, SOL/BTC/ETH) rather than a memecoin? Drives the switcher list. */
+function isSpotTok(k){const t=T[k];if(!t)return false;const perp=Object.values(PERPM).some(p=>p.mint===k);
+ return perp||NOT_MEME.has(String(t.sym||'').toUpperCase())||(Array.isArray(LIVE.feeds.verified)&&LIVE.feeds.verified.includes(k)&&!t.lp)}
 function tnavList(cur){const tt=S.tt&&S.tt!=='watch'&&FEEDS[S.tt]?S.tt:'trending';let ks=[],src='';
  const w=[...(S.watch||[])].filter(k=>T[k]);if(w.includes(cur)&&w.length>1){ks=w;src='Watchlist'}
+ // On a spot or perp token: perps first (SOL, BTC, ETH), then trending spot by volume. On a memecoin: memecoins.
+ if(!ks.length&&isSpotTok(cur)){if(!LIVE.feeds.verified&&!LIVE.err.verified)loadFeed('verified');
+  const perps=Object.values(PERPM).map(p=>p.mint).filter(k=>T[k]);
+  const spot=(LIVE.feeds.verified||[]).map(k=>T[k]).filter(t=>t&&t.price&&!perps.includes(t.key)).sort((a,b)=>(b.vol||0)-(a.vol||0)).map(t=>t.key);
+  ks=[...perps,...spot];src='Spot & perps'}
  if(!ks.length){const r=feedRows(tt,filOf(tt));if(r&&r.length){ks=r.map(t=>t.key);src=FEEDS[tt][0]}}
  if(!ks.length){ks=Object.values(T).filter(t=>t&&t.live&&t.price&&!t.base&&!t.prelaunch&&!NOT_MEME.has(String(t.sym).toUpperCase())).sort((a,b)=>(b.vol||0)-(a.vol||0)).map(t=>t.key);src='Trending'}
  return {ks:ks.filter(k=>T[k]).slice(0,60),src}}
@@ -1538,8 +1546,19 @@ function tnavBar(key){const {ks,src}=tnavList(key),i=ks.indexOf(key);
 function tnavGo(d){const cur=location.hash.split('/')[2],{ks}=tnavList(cur);if(!ks.length){toast('Loading the token list. Try again in a second.');return}
  const i=ks.indexOf(cur),n=ks.length,nx=i<0?ks[d>0?0:n-1]:ks[(i+d+n)%n];if(nx&&nx!==cur)location.hash='#/token/'+nx}
 function tnavOpen(){const old=$('#tnavpop'),sw=$('.tswitch');if(old){old.remove();if(sw)sw.classList.remove('on');return}const bar=$('.tswrap');if(!bar)return;if(sw)sw.classList.add('on');const cur=location.hash.split('/')[2],{ks,src}=tnavList(cur);
- const rows=ks.map(k=>{const t=T[k],c=chgOf(t,'1h');return `<a class="tnrow${k===cur?' on':''}" href="#/token/${esc(k)}">${tokav(k)}<b>$${esc(t.sym)}</b><span class="num">${fmtUsd(mcap(t)||0)}</span><span class="num ${pcls(c)}">${pctS(c)}</span></a>`}).join('');
- bar.insertAdjacentHTML('beforeend',`<div class="tnpop" id="tnavpop" role="dialog" aria-label="Switch token"><div class="tnph"><b>${esc(src||'Tokens')}</b><span class="tnarr"><button class="ib sm" data-act="tnav" data-f="-1" aria-label="Previous token" title="Previous token">${ic('chev',16)}</button><button class="ib sm tnnext" data-act="tnav" data-f="1" aria-label="Next token" title="Next token">${ic('chev',16)}</button><a class="lnk" href="#/market">Market</a></span></div><div class="tnpl">${rows||'<p class="hint" style="padding:12px">Loading the list…</p>'}</div></div>`);
+ const spot=isSpotTok(cur),PERPK=new Set(Object.values(PERPM).map(p=>p.mint));
+ const row=k=>{const t=T[k],c=chgOf(t,'1h');return `<a class="tnrow${k===cur?' on':''}" href="#/token/${esc(k)}">${tokav(k)}<b>$${esc(t.sym)}${PERPK.has(k)?'<em class="tnperp">PERP</em>':''}</b><span class="num">${spot&&t.price?fmtUsd(t.price):fmtUsd(mcap(t)||0)}</span><span class="num ${pcls(c)}">${pctS(c)}</span></a>`};
+ const rows=q=>{q=(q||'').trim().toLowerCase();let list=ks;
+  if(q){const pool=[...new Set([...ks,...Object.keys(T)])].filter(k=>{const t=T[k];return t&&t.price&&!t.prelaunch&&(String(t.sym||'').toLowerCase().includes(q)||String(t.name||'').toLowerCase().includes(q)||String(k).toLowerCase()===q)});
+   // Keep to the same kind (spot or memes) unless nothing matches there.
+   const same=pool.filter(k=>isSpotTok(k)===spot);list=(same.length?same:pool).sort((a,b)=>(T[b].vol||0)-(T[a].vol||0)).slice(0,40)}
+  return list.map(row).join('')||`<p class="hint" style="padding:12px">${q?(isMintStr(q)?'Opening that token…':'No token matches. Paste a contract address to open any token.'):'Loading the list…'}</p>`};
+ bar.insertAdjacentHTML('beforeend',`<div class="tnpop" id="tnavpop" role="dialog" aria-label="Switch token"><div class="tnph"><b>${esc(src||'Tokens')}</b><span class="tnarr"><button class="ib sm" data-act="tnav" data-f="-1" aria-label="Previous token" title="Previous token">${ic('chev',16)}</button><button class="ib sm tnnext" data-act="tnav" data-f="1" aria-label="Next token" title="Next token">${ic('chev',16)}</button><a class="lnk" href="#/market">Market</a></span></div>
+  <label class="tnsearch">${ic('search',14)}<input id="tnq" placeholder="${spot?'Search coins, stocks, perps…':'Search memecoins or paste a CA…'}" autocomplete="off" enterkeyhint="search" aria-label="Search tokens"></label><div class="tnpl">${rows('')}</div></div>`);
+ const qi=$('#tnq'),pl=$('#tnavpop .tnpl');
+ if(qi){qi.addEventListener('input',()=>{const v=qi.value.trim();pl.innerHTML=rows(v);if(isMintStr(v)&&!T[v])fetchToken(v).then(x=>{if(x){regLive(x);if(qi.isConnected&&qi.value.trim()===v)pl.innerHTML=rows(v)}}).catch(()=>{})});
+  qi.addEventListener('keydown',e=>{if(e.key==='Enter'){const a=pl.querySelector('.tnrow');if(a)location.hash=a.getAttribute('href').slice(1)}else if(e.key==='Escape')tnavOpen()});
+  if(matchMedia('(hover:hover)').matches)setTimeout(()=>qi.focus(),30)}
  const on=$('#tnavpop .tnrow.on');if(on)on.scrollIntoView({block:'center'})}
 document.addEventListener('click',e=>{const p=$('#tnavpop');if(p&&!e.target.closest('.tswrap')){p.remove();const sw=$('.tswitch');if(sw)sw.classList.remove('on')}},true);
 addEventListener('hashchange',()=>{const p=$('#tnavpop');if(p)p.remove()});
@@ -2415,7 +2434,11 @@ function viewMotion(r,p,html){const vk=r+'/'+(p||'')+'/'+(r==='home'?S.tab+'/'+S
  if(vk===LASTVK)return;const first=LASTVK==null,a=VORDER.indexOf(LASTR),b=VORDER.indexOf(r);LASTVK=vk;const was=LASTR;LASTR=r;
  if(first||html.includes('class="lfx'))return;
  const cls=r===was?'v-fade':(a>=0&&b>=0?(b>a?'v-left':'v-right'):'v-in'),v=$('#view');if(!v)return;
- v.classList.remove('v-fade','v-left','v-right','v-in');void v.offsetWidth;v.classList.add(cls);clearTimeout(VKT);VKT=setTimeout(()=>v.classList.remove(cls),340)}
+ v.classList.remove('v-fade','v-left','v-right','v-in');void v.offsetWidth;v.classList.add(cls);clearTimeout(VKT);VKT=setTimeout(()=>v.classList.remove(cls),420);
+ if(r!==was)navBeam()}
+/* Page change: a light beam sweeps across the top in the brand colours. */
+function navBeam(){let n=document.getElementById('navbeam');if(!n){n=document.createElement('div');n.id='navbeam';n.setAttribute('aria-hidden','true');document.body.appendChild(n)}
+ n.classList.remove('go');void n.offsetWidth;n.classList.add('go')}
 function render(){if(isPhone())document.body.classList.add('collapsed');if(S.tourLater&&(location.hash||'#/home').split('/')[1]==='home'&&!document.querySelector('#modal .modal')){S.tourLater=false;maybeOnboard()}const [,r0='home',p]=location.hash.split('/');
  routeTabs(r0||'home',p);const r=canonRoute(r0||'home',p);let html;
  if(r==='token'&&p&&!T[p]&&LIVEMAP[p]){location.replace('#/token/'+LIVEMAP[p]);return}
@@ -4398,7 +4421,10 @@ function authPending(){if(!realAuth())return false;if(S.connected&&window.__call
  const A=window.CallitAuth;if(!A||!A.ready)return true;
  if(A.authenticated&&!S.connected)return true;
  return /[?&]privy_oauth_/.test(location.search)&&!A.authenticated}
-function hideBoot(){const b=$('#boot');if(!b||b.classList.contains('out'))return;b.classList.add('out');setTimeout(()=>b.remove(),300)}
+/* The launch screen stays up at least BOOT_MIN so the megaphone gets its moment, then fades out. */
+const BOOT_T0=Date.now(),BOOT_MIN=1400;
+function hideBoot(){const b=$('#boot');if(!b||b.classList.contains('out')||b.dataset.wait)return;const left=BOOT_MIN-(Date.now()-BOOT_T0);
+ if(left>0){b.dataset.wait='1';setTimeout(()=>{delete b.dataset.wait;hideBoot()},left);return}b.classList.add('out');setTimeout(()=>b.remove(),450)}
 setTimeout(()=>syncLanding(),BOOT_MAX+50);
 /* ---------- Invite-only gate ---------- */
 const GATE={gate:false,granted:true,for:null,busy:0};

@@ -136,7 +136,8 @@ export function mountChart(
       // Upstream rate limits are common: retry quickly (1s, 2s, 4s...) and only show an error after a few misses.
       if (first) {
         fails++;
-        if (fails <= 4) { retry = setTimeout(load, 1000 * 2 ** (fails - 1)); return; }
+        // Two quick retries, then hand over to DexScreener instead of leaving "Loading chart…" up for 15s.
+        if (fails <= 2) { retry = setTimeout(load, 1200 * fails); return; }
         opts.onState?.('error');
       }
     }
@@ -482,6 +483,12 @@ export function mountChart(
       if (Math.abs(nk - k) > 1e-4) { k = nk; paint(); if (ov) overlay(ov); }
     }
     price = price / k;
+    // The live price can come from a different source than the candles (Jupiter vs the pool). For some
+    // spot tokens they disagree a lot (WBTC Portal: $40K live vs $63K in the pool), which drew a fake
+    // cliff at the end of the chart. A tick more than 20% off the last candle is skipped; the next candle
+    // pull shows any real move.
+    const ref = apiClose || last.close;
+    if (ref > 0 && (price > ref * 1.2 || price < ref / 1.2)) return;
     const size = BUCKET[opts.tf], now = Math.floor(Date.now() / 1000), bucket = now - (now % size);
     if (bucket > last.time) last = { time: bucket, open: last.close, high: Math.max(last.close, price), low: Math.min(last.close, price), close: price };
     else last = { ...last, high: Math.max(last.high, price), low: Math.min(last.low, price), close: price };
