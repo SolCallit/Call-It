@@ -483,10 +483,8 @@ export function mountChart(
       if (Math.abs(nk - k) > 1e-4) { k = nk; paint(); if (ov) overlay(ov); }
     }
     price = price / k;
-    // The live price can come from a different source than the candles (Jupiter vs the pool). For some
-    // spot tokens they disagree a lot (WBTC Portal: $40K live vs $63K in the pool), which drew a fake
-    // cliff at the end of the chart. A tick more than 20% off the last candle is skipped; the next candle
-    // pull shows any real move.
+    // Safety net: a live tick more than 20% off the last candle is most likely a bad quote, not a move.
+    // Skip it; the next candle pull (seconds away) draws any real move from the pool's own trades.
     const ref = apiClose || last.close;
     if (ref > 0 && (price > ref * 1.2 || price < ref / 1.2)) return;
     const size = BUCKET[opts.tf], now = Math.floor(Date.now() / 1000), bucket = now - (now % size);

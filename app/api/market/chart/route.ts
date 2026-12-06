@@ -37,8 +37,19 @@ export async function GET(req: Request) {
     if (indexed) after(() => syncPool(live, mint).then(() => undefined));
     if (sw?.length) own = toCandles(sw, bucket);
   }
-  // Our own data covers what's on screen: no third-party call at all. Otherwise GeckoTerminal adds older history.
-  const gt = !before && own.length >= need ? null : await candles(pool, mint, tf, before);
+  // The indexer can miss a stretch (a busy pool nobody opened for days: one sync only reaches back so far).
+  // Our candles then jump from the old level straight to today's, a fake cliff. Find the newest hole.
+  let cut = 0;
+  for (let i = own.length - 1; i > 0; i--) if (own[i][0] - own[i - 1][0] > bucket * 3) { cut = i; break; }
+  // Our own data covers what's on screen with no hole: no third-party call at all. Otherwise GeckoTerminal fills in.
+  let gt = !before && own.length - cut >= need ? null : await candles(pool, mint, tf, before);
+  // GeckoTerminal's cached page can end before our candles start. Ask for the stretch right before them.
+  if (gt?.length && own.length && gt[gt.length - 1][0] < own[cut][0] - bucket * 3) {
+    const more = await candles(pool, mint, tf, own[cut][0]);
+    if (more?.length && more[more.length - 1][0] > gt[gt.length - 1][0]) gt = [...gt.filter((c) => c[0] < more[0][0]), ...more];
+  }
+  // GeckoTerminal has trades inside our hole: use its candles up to where our unbroken run starts.
+  if (cut && gt?.some((c) => c[0] > own[cut - 1][0] && c[0] < own[cut][0])) own = own.slice(cut);
   if (!gt && !own.length) return NextResponse.json({ error: 'upstream_unavailable', candles: [] }, { status: 502, headers: { 'cache-control': 'no-store' } });
   // Our own candles win from the first bucket we indexed; older history from GeckoTerminal.
   const from = own.length ? own[0][0] : Infinity;
