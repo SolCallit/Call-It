@@ -48,8 +48,8 @@ export async function GET(req: Request) {
     const more = await candles(pool, mint, tf, own[cut][0]);
     if (more?.length && more[more.length - 1][0] > gt[gt.length - 1][0]) gt = [...gt.filter((c) => c[0] < more[0][0]), ...more];
   }
-  // GeckoTerminal has trades inside our hole: use its candles up to where our unbroken run starts.
-  if (cut && gt?.some((c) => c[0] > own[cut - 1][0] && c[0] < own[cut][0])) own = own.slice(cut);
+  // Our candles before the hole are stale: GeckoTerminal (or paging back) covers that stretch instead.
+  if (cut && ((!gt && own[cut][0] - own[cut - 1][0] > 6 * 3600) || gt?.some((c) => c[0] > own[cut - 1][0] && c[0] < own[cut][0]))) own = own.slice(cut);
   if (!gt && !own.length) return NextResponse.json({ error: 'upstream_unavailable', candles: [] }, { status: 502, headers: { 'cache-control': 'no-store' } });
   // Our own candles win from the first bucket we indexed; older history from GeckoTerminal.
   const from = own.length ? own[0][0] : Infinity;

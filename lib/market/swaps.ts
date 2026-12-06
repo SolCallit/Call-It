@@ -65,7 +65,7 @@ type ParsedTx = {
 const ui = (b?: TokBal) => (b?.uiTokenAmount ? Number(b.uiTokenAmount.uiAmountString ?? b.uiTokenAmount.uiAmount ?? 0) || 0 : 0);
 
 /** Decode one transaction into a swap of `mint` on the pool, from balance changes only (works on every DEX). */
-export function decodeSwap(tx: ParsedTx, mint: string, sol: number): Swap | null {
+export function decodeSwap(tx: ParsedTx, mint: string, sol: number, pool?: string): Swap | null {
   const m = tx.meta;
   if (!m || m.err || !tx.blockTime) return null;
   const keys = tx.transaction.message.accountKeys.map((k) => (typeof k === 'string' ? { pubkey: k, signer: false } : k));
@@ -81,8 +81,27 @@ export function decodeSwap(tx: ParsedTx, mint: string, sol: number): Swap | null
 
   // The trader: the fee payer, or another signer whose balance of the token moved.
   const signers = keys.filter((k) => k.signer).map((k) => k.pubkey);
-  const who = [payer, ...signers].find((o) => Math.abs(of(o, mint)) > 0);
+  const who = [payer, ...signers].find((o) => Math.abs(of(o, mint)) > 0) || (pool && of(pool, mint) ? payer : undefined);
   if (!who) return null;
+  const sig = tx.transaction.signatures[0], t = tx.blockTime * 1000;
+
+  // Best case: the pool's own vaults moved (Orca, Meteora, pump curves: vaults are owned by the pool).
+  // Price both legs on the pool itself. Routed trades (Jupiter multi-hop, aggregator fees, a wallet that
+  // only keeps part of the output) otherwise priced WBTC at $1M-$9M from the trader's side.
+  const pt = pool ? of(pool, mint) : 0;
+  if (pool && pt) {
+    const pdir = pt < 0 ? 1 : -1; // pool paid out tokens = a buy: quote flows into the pool
+    let qs = of(pool, SOL_MINT) * pdir;
+    const pi = keys.findIndex((k) => k.pubkey === pool);
+    if (pi >= 0 && m.postBalances[pi] != null) { const v = ((m.postBalances[pi] - m.preBalances[pi]) / 1e9) * pdir; if (v > qs) qs = v; }
+    const qu = (of(pool, USDC) + of(pool, USDT)) * pdir;
+    const usd = qs > 0 ? qs * sol : qu > 0 ? qu : 0;
+    const pa = Math.abs(pt);
+    // The pool's quote isn't SOL or a dollar coin (a token/token pool): no USD price, skip it.
+    if (!(usd >= 0.01)) return null;
+    return { sig, t, side: pt < 0 ? 'buy' : 'sell', px: usd / pa, usd, amt: pa, who };
+  }
+
   const tok = of(who, mint);
   const side: 'buy' | 'sell' = tok > 0 ? 'buy' : 'sell';
   const amt = Math.abs(tok);
@@ -106,7 +125,7 @@ export function decodeSwap(tx: ParsedTx, mint: string, sol: number): Swap | null
   });
   const usd = Math.max(qSol * sol, qUsd);
   if (!(amt > 0) || !(usd >= 0.01)) return null;
-  return { sig: tx.transaction.signatures[0], t: tx.blockTime * 1000, side, px: usd / amt, usd, amt, who };
+  return { sig, t, side, px: usd / amt, usd, amt, who };
 }
 
 /** Pull new swaps for a pool into the table. Throttled per pool; concurrent callers share one run. */
@@ -137,7 +156,7 @@ export async function syncPool(pool: string, mint: string): Promise<boolean> {
       const txs = await rpcBatch<ParsedTx>(part.map((s) => ({ method: 'getTransaction', params: [s, { encoding: 'jsonParsed', maxSupportedTransactionVersion: 0, commitment: 'confirmed' }] })));
       for (const tx of txs) {
         if (!tx || !sol) continue;
-        const s = decodeSwap(tx, mint, sol);
+        const s = decodeSwap(tx, mint, sol, pool);
         if (s) rows.push({ pool, sig: s.sig, mint, t: new Date(s.t).toISOString(), side: s.side, px: s.px, usd: s.usd, amt: s.amt, who: s.who });
       }
     }
