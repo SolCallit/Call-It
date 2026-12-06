@@ -1433,12 +1433,12 @@ html:has(body.lock){overflow:hidden}
 
 /* ---------- Dec 5: scrollbars on every column that show while scrolling and fade when idle ---------- */
 html,body,*{scrollbar-width:thin;scrollbar-color:transparent transparent}
-.sb-on{scrollbar-color:color-mix(in srgb,var(--muted) 60%,transparent) transparent}
+.sb-on{scrollbar-color:color-mix(in srgb,var(--text) 45%,transparent) transparent}
 html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:block;width:7px;height:7px;background:transparent}
 *::-webkit-scrollbar-track{background:transparent}
 *::-webkit-scrollbar-thumb{background:transparent;border-radius:8px}
 *::-webkit-scrollbar-button{display:none;width:0;height:0}
-.sb-on::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--muted) 60%,transparent)}
+.sb-on::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--text) 45%,transparent)}
 
 /* ---------- Dec 5: chart card with its own frame, toolbar as small raised pill buttons ---------- */
 .chcard{border:1.5px solid color-mix(in srgb,var(--hi) 38%,var(--line));border-radius:18px;
@@ -1466,3 +1466,6 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:blo
 /* DexScreener switch stays pinned at the right end of the chart toolbar, fully visible; other buttons scroll under it. */
 .ctool .csrc{position:sticky;right:0;z-index:2;flex:none;box-shadow:-10px 0 10px -2px var(--bg),0 2px 0 var(--line)}
 .ctool{padding-right:8px}
+/* Scrollbar a touch wider while showing, so it's easy to grab */
+html.sb-on::-webkit-scrollbar,.sb-on::-webkit-scrollbar{width:9px;height:9px}
+.sb-on::-webkit-scrollbar-thumb:hover{background:color-mix(in srgb,var(--text) 70%,transparent)}

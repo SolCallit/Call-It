@@ -4898,7 +4898,10 @@ if('ontouchstart' in window)(()=>{let y0=null,d=0,el=null;const top=()=>(window.
  const on=el=>{const n=el===document||el===document.body?document.documentElement:el;if(!n||!n.classList)return;n.classList.add('sb-on');clearTimeout(T.get(n));T.set(n,setTimeout(()=>n.classList.remove('sb-on'),900))};
  document.addEventListener('scroll',e=>on(e.target),{capture:true,passive:true});
  const scroller=el=>{for(let n=el;n&&n!==document.body;n=n.parentElement){const cs=getComputedStyle(n);if(/(auto|scroll)/.test(cs.overflowY)&&n.scrollHeight>n.clientHeight+2)return n}return document.scrollingElement};
- document.addEventListener('pointermove',e=>{hov=e.target},{passive:true});
+ document.addEventListener('pointermove',e=>{hov=e.target;if(e.pointerType!=='mouse')return;
+  // Mouse near a column's right edge (where its scrollbar lives): show that scrollbar and keep it while the mouse stays.
+  const el=scroller(e.target);if(!el)return;const doc=el===document.scrollingElement,r=doc?{right:innerWidth,top:0,bottom:innerHeight}:el.getBoundingClientRect();
+  if(e.clientX>=r.right-24&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom)on(el)},{passive:true});
  document.addEventListener('keydown',e=>{if(e.defaultPrevented||e.ctrlKey||e.metaKey||e.altKey)return;const a=document.activeElement;
   if(a&&(/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)||a.isContentEditable))return;if(document.querySelector('#modal .scrim,dialog[open]'))return;
   const k=e.key,el=hov?scroller(hov):null;if(!el||el===document.scrollingElement&&!hov)return;
