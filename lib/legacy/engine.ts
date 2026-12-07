@@ -1845,12 +1845,15 @@ function vLeadersOld(){return topCalls()+`<div class="pad" style="display:flex;j
 let WPREV=null;
 /* React Bits terminal screen behind a wallet panel (components/fx/WalletFx). */
 const wfx=k=>`<div class="wfx" aria-hidden="true" data-island="wfx" data-key="${k}" data-props='{"kind":"${k}"}'></div>`;
+/* Portfolio card background: the planet or the rings clip. Switches each time you come back / sign in again. */
+function pfClip(){try{let c=localStorage.getItem('callit.pfclip')||'rings';if(!sessionStorage.getItem('callit.pfflip')){c=c==='planet'?'rings':'planet';localStorage.setItem('callit.pfclip',c);sessionStorage.setItem('callit.pfflip','1')}return c}catch(_){return 'planet'}}
+const wvid=()=>{const c=pfClip();return `<div class="wfx wvid wv-${c}" aria-hidden="true"><video src="/wallet/${c}.mp4" poster="/wallet/${c}.jpg" autoplay muted loop playsinline preload="auto" disablepictureinpicture></video></div>`};
 function pboard(rows,tot){const d24=rows.reduce((a,[k,amt])=>{const t=T[k],v=usd(k,amt)||0,c=t&&t.chg!=null&&isFinite(t.chg)?t.chg:0;return a+(v-v/(1+c/100))},0),
  base=tot-d24,p24=base>0?d24/base*100:0,up=d24>=0,fl=WPREV==null||Math.abs(tot-WPREV)<.005?'':tot>WPREV?' fl-up':' fl-dn';WPREV=tot;
  const segs=rows.map(([k,a])=>({k,v:usd(k,a)||0})).filter(x=>x.v>0),top=segs.slice(0,4),rest=segs.slice(4).reduce((a,x)=>a+x.v,0);
  const col=k=>k==='SOL'?'#9B7BFF':k==='USDC'?'#4DA8FF':`hsl(${hue(symOf(k))} 62% 52%)`;
  const st=statsOf(S.me);
- return `<div class="pboard ${up?'is-up':'is-down'}">${wfx('pf')}
+ return `<div class="pboard ${up?'is-up':'is-down'}">${wvid()}
  <div class="pbtop"><span class="pblab">Portfolio</span><span class="pbtr"><span class="stlive"><i></i>Live</span><button class="ib sm pbmore" data-act="wmenu" aria-label="Wallet options" title="Wallet options">${ic('more',18)}</button></span></div>
  <div class="pbval num${fl}" aria-live="polite">${tot<1e6?'$'+tot.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}):fmtUsd(tot)}</div>
  <div class="pbchg num"><span class="${up?'up':'down'}">${ic(up?'up':'down',13)} ${money(d24)} (${fmtPct(p24)})</span><span class="muted">today</span>${st.n?`<span class="pbdot"></span><span class="${st.pnl>=0?'up':'down'}">${money(st.pnl)}</span><span class="muted">all-time</span>`:''}</div>
@@ -1861,13 +1864,16 @@ function pboard(rows,tot){const d24=rows.reduce((a,[k,amt])=>{const t=T[k],v=usd
  <button class="copyca pbaddr" data-act="copy" data-v="${S.addr}">${ic('wallet',13)} ${short(S.addr)} ${ic('copy',13)}</button></div>`}
 function vWallet(){if(!S.connected)return `<div class="empty"><b class="h2">No wallet connected</b><p>Sign in with email, Google or X and we create a wallet for you. Or connect Phantom, Solflare or Backpack. You always hold your own keys.</p><button class="btn primary" data-act="connect">Connect wallet</button></div>`;
  const rows=Object.entries(S.bal).filter(([k,a])=>a>0&&T[k]).sort((x,y)=>(usd(y[0],y[1])||0)-(usd(x[0],x[1])||0)),tot=rows.reduce((s,[k,a])=>s+(usd(k,a)||0),0);
- const wc=S.wcard==='earn'?'earn':'pf';
- const card=wc==='earn'?(earnCard()||`<div class="earn"><div class="earnt"><span class="earnic">${ic('crown',18)}</span><b>Caller earnings</b></div><p class="hint earnempty">Earnings show here once you’re signed in.</p></div>`):pboard(rows,tot);
- const cardArt=wc==='pf'?card:card.replace(/^(\s*<(?:section|div) class="(?:earn|keyscard)[^"]*"[^>]*>)/,(m)=>m+wfx(wc));
- return `<div class="pad wpage"><div class="wbg" aria-hidden="true">${walletArt(artSeed(),4,'art wbgart')}</div><div class="wcsw">${vseg('wcard',[['pf','Portfolio','wallet'],['earn','Earnings','crown']],wc,'Wallet view')}</div><div class="wcbody">${cardArt}</div>
- <div class="acts2 acts3"><button class="btn primary" data-act="deposit">${ic('down',16)} Deposit</button><button class="btn" data-act="withdraw">${ic('up',16)} Withdraw</button><a class="btn" href="#/swap">${ic('swap',16)} Swap</a></div>
- ${vAssets(rows)}
- <div id="walords">${ordersList()}</div><b class="h2" style="display:block;margin:22px 0 4px">History</b><div class="list" id="walhist">${(chainHist(),"")}${S.activity.map(a=>`<div class="li"><div class="grow"><b>${esc(a.k)}</b><div class="hint">${esc(a.t)}${a.sig?` · <a class="lnk" href="https://solscan.io/tx/${a.sig}" target="_blank" rel="noopener noreferrer">View</a>`:''}</div></div><div class="r num">${esc(a.d)}</div></div>`).join('')||'<div class="empty" style="padding:18px 8px"><b>No history yet</b><p>Deposits, trades and withdrawals show up here.</p></div>'}</div></div>`}
+ const wc=['pf','assets','hist','earn'].includes(S.wcard)?S.wcard:'pf';
+ const acts=`<div class="acts2 acts3"><button class="btn primary" data-act="deposit">${ic('down',16)} Deposit</button><button class="btn" data-act="withdraw">${ic('up',16)} Withdraw</button><a class="btn" href="#/swap">${ic('swap',16)} Swap</a></div>`;
+ const hist=`<div class="list" id="walhist">${(chainHist(),"")}${S.activity.map(a=>`<div class="li"><div class="grow"><b>${esc(a.k)}</b><div class="hint">${esc(a.t)}${a.sig?` · <a class="lnk" href="https://solscan.io/tx/${a.sig}" target="_blank" rel="noopener noreferrer">View</a>`:''}</div></div><div class="r num">${esc(a.d)}</div></div>`).join('')||'<div class="empty" style="padding:18px 8px"><b>No history yet</b><p>Deposits, trades and withdrawals show up here.</p></div>'}</div>`;
+ let body;
+ if(wc==='earn'){const card=earnCard()||`<div class="earn"><div class="earnt"><span class="earnic">${ic('crown',18)}</span><b>Caller earnings</b></div><p class="hint earnempty">Earnings show here once you’re signed in.</p></div>`;
+  body=`<div class="wcbody">${card.replace(/^(\s*<(?:section|div) class="(?:earn|keyscard)[^"]*"[^>]*>)/,(m)=>m+wfx('earn'))}</div>`}
+ else if(wc==='assets')body=`${acts}${vAssets(rows)}<div id="walords">${ordersList()}</div>`;
+ else if(wc==='hist')body=hist;
+ else body=`<div class="wcbody">${pboard(rows,tot)}</div>${acts}`;
+ return `<div class="pad wpage"><div class="wbg" aria-hidden="true">${walletArt(artSeed(),4,'art wbgart')}</div><div class="wcsw wtabs">${vseg('wcard',[['pf','Portfolio','wallet'],['assets','Assets','list'],['hist','History','clock'],['earn','Earnings','crown']],wc,'Wallet sections')}</div><div class="wtabbody">${body}</div></div>`}
 
 /* ---------- caller earnings + Claim ----------
  * Calls pay once they hold 2X on a rolling-average MC (a wick doesn't count).

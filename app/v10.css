@@ -1517,3 +1517,37 @@ html.sb-on::-webkit-scrollbar,.sb-on::-webkit-scrollbar{width:9px;height:9px}
 
 /* Token switcher on phones: full width under the header, never off-screen. */
 @media (max-width:760px){.tswrap .tnpop{position:fixed;left:12px;right:12px;width:auto;translate:none;top:calc(env(safe-area-inset-top,0px) + 118px)}}
+
+/* ---------- Dec 7: Wallet portfolio card plays the planet or rings clip (switches each visit) ---------- */
+.pboard > .wvid video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:70% 50%;opacity:.8}
+.pboard > .wv-rings video{object-position:60% 50%;opacity:.55}
+.pboard > .wvid::after{background:linear-gradient(100deg,rgba(7,17,28,.92) 0%,rgba(7,17,28,.7) 38%,rgba(7,17,28,.15) 75%,transparent 100%)}
+.pboard > .wvid{-webkit-mask-image:none;mask-image:none}
+@media (prefers-reduced-motion:reduce){.pboard > .wvid video{display:none}.pboard > .wvid{background:center/cover no-repeat url(/wallet/planet.jpg)}}
+
+/* Wallet sections as tabs */
+.wtabs .seg,.wtabs .tgl{width:100%}
+.wtabbody{animation:wtab .28s cubic-bezier(.2,.8,.2,1)}
+@keyframes wtab{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.wtabbody > .acts2{margin-top:14px}
+.wtabbody > #walhist{margin-top:6px}
+
+/* ---------- Dec 7: every pop-up and tray is a floating glass card ---------- */
+.scrim{background:rgba(3,9,16,.42);-webkit-backdrop-filter:blur(14px) saturate(140%);backdrop-filter:blur(14px) saturate(140%);align-items:center!important;padding:14px!important}
+.scrim .modal,.scrim .asheet,#sheet .sh{
+ background:linear-gradient(180deg,color-mix(in srgb,var(--bg) 70%,transparent),color-mix(in srgb,var(--bg) 84%,transparent))!important;
+ -webkit-backdrop-filter:blur(26px) saturate(170%);backdrop-filter:blur(26px) saturate(170%);
+ border:1px solid color-mix(in srgb,var(--text) 14%,transparent)!important;border-radius:26px!important;
+ box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 14%,transparent),0 0 0 1px color-mix(in srgb,var(--hi) 10%,transparent),0 30px 80px -20px rgba(0,0,0,.65)!important}
+.scrim .modal,.scrim .asheet{animation:glasspop .26s cubic-bezier(.2,.9,.3,1.15)}
+@keyframes glasspop{from{opacity:0;transform:translateY(10px) scale(.96)}to{opacity:1;transform:none}}
+@media (max-width:760px){
+ .scrim:has(.modal) .modal,.scrim:has(.asheet) .asheet{width:100%!important;max-width:520px;border-radius:26px!important;max-height:min(86dvh,calc(var(--vvh,100dvh) - 28px))!important;padding-bottom:18px!important}
+ .kb-open .scrim{align-items:start!important;padding-top:calc(env(safe-area-inset-top,0px) + 10px)!important}
+}
+/* Filter / settings tray: floating card instead of an edge drawer */
+#sheet .sh{left:50%!important;right:auto!important;top:50%!important;bottom:auto!important;width:min(460px,calc(100vw - 28px))!important;max-height:min(86vh,calc(var(--vvh,100dvh) - 28px))!important;
+ transform:translate(-50%,-46%) scale(.96)!important;opacity:0;transition:transform .26s cubic-bezier(.2,.9,.3,1.15),opacity .2s!important}
+#sheet.open .sh{transform:translate(-50%,-50%) scale(1)!important;opacity:1}
+#sheet .sh-scrim{-webkit-backdrop-filter:blur(14px) saturate(140%);backdrop-filter:blur(14px) saturate(140%);background:rgba(3,9,16,.42)!important}
+@media (prefers-reduced-motion:reduce){.scrim .modal,.scrim .asheet{animation:none}#sheet .sh{transition:none!important}}
