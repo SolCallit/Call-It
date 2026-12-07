@@ -62,7 +62,9 @@ export const holdOn = () => process.env.HOLD_BONUS !== '0';
  * Buys without a snapshot (before migration 0028) keep the old rule. FOLLOWER_HEALTH=0 switches it off.
  */
 export const FOLLOWER = { minMin: 60 };
-export const followerOn = () => process.env.FOLLOWER_HEALTH !== '0';
+// One switch for payouts AND the docs copy: NEXT_PUBLIC_FOLLOWER_HEALTH=0 turns it off (set in Vercel, redeploy).
+// Off at launch (Dec 2026) so early callers aren't held back; flip to 1 to switch the protection back on.
+export const followerOn = () => process.env.FOLLOWER_HEALTH !== '0' && process.env.NEXT_PUBLIC_FOLLOWER_HEALTH !== '0';
 export function followerInProfit(callX: number | null | undefined, xNow: number | null | undefined, boughtAt: string | number): boolean {
   if (!followerOn()) return true;
   const cx = Number(callX);
