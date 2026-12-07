@@ -710,7 +710,8 @@ let BALBUSY=0;
 function loadBalances(){if(!REALW()||BALBUSY)return;BALBUSY=1;const who=S.addr;
  walletBalances(who).then(r=>{if(S.addr!==who)return;const b={SOL:r.sol},raw={SOL:r.lamports},miss=[];
   r.tokens.forEach(x=>{const k=keyOfMint(x.mint);DEC[k]=x.decimals;b[k]=(b[k]||0)+x.ui;raw[k]=x.amount;if(!T[k])miss.push(x.mint)});
-  const changed=JSON.stringify(b)!==JSON.stringify(S.bal);S.bal=b;for(const k in RAW)delete RAW[k];Object.assign(RAW,raw);S.balAt=Date.now();
+  const changed=JSON.stringify(b)!==JSON.stringify(S.bal);S.bal=b;for(const k in RAW)delete RAW[k];Object.assign(RAW,raw);S.balAt=Date.now();S.balCached=0;
+  try{localStorage.setItem('callit.bal.'+who,JSON.stringify({b,raw,dec:Object.fromEntries(Object.keys(b).map(k=>[k,DEC[k]])),at:Date.now()}))}catch(_){}
   if(miss.length)fetchTokens(miss.slice(0,50)).then(l=>{l.forEach(regLive);balRender()}).catch(()=>{});
   if(changed)balRender()}).catch(e=>console.warn('[callit] balances',e)).finally(()=>{BALBUSY=0})}
 /* Same toast as txRun, driven by a real transaction. run(step) resolves to the signature. */
@@ -1334,9 +1335,13 @@ function vReports(){if(BUGS.err==='migration')return `<div class="rdnote"><b>Run
  return `<div class="tablewrap"><table><thead><tr><th>When</th><th>Type</th><th>From</th><th>Report</th><th>Screen</th><th>Points</th></tr></thead><tbody>${BUGS.d.map(r=>`<tr title="${esc(r.user_agent||'')}"><td>${agoT(r.created_at)}</td><td><span class="akind ${r.kind==='security'?'sell':r.kind==='idea'?'buy':'swap'}">${/^Tester feedback/.test(r.body||'')?'Feedback':KL[r.kind]||esc(r.kind)}</span></td><td>${r.handle?`<a href="#/profile/${esc(r.handle)}">@${esc(r.handle)}</a>`:'<span class="muted">guest</span>'}${r.tier?`<span class="akind buy" style="margin-left:6px">${r.tier==='ultramax'?'UltraMax':'Premium'}</span>`:''}${r.contact?`<div class="hint">${esc(r.contact)}</div>`:''}</td><td style="white-space:pre-wrap;min-width:240px">${esc(r.body)}</td><td class="hint">${esc(r.page||'')}</td><td>${r.awarded!=null?`<span class="akind buy">+${r.awarded} pts</span>`:r.handle?`<button class="btn sm primary" data-act="fbvalid" data-f="${r.id}">Valid +${BUGS.pts||25}</button>`:'<span class="muted">guest</span>'}</td></tr>`).join('')}</tbody></table></div>
  <p class="hint pad">“Valid” credits the sender’s account with points, once per report. Guests can’t be credited.</p>`}
 const big2=(l,v,sub)=>`<div class="rdstat"><span>${l}</span><b class="num">${v}</b>${sub?`<small>${sub}</small>`:''}</div>`;
-function adminPing(){if(S.admin!=null||!realAuth()||!S.connected)return;S.admin=false;API('/api/admin/overview?ping=1').then(()=>{S.admin=true;if(currentRoute()==='you')render()})
- .catch(e=>{/* a session hiccup isn't a "no": ask again on the next visit to You (a few times at most) */
-  if(/session expired/i.test(e.message||'')&&(S.adminTry=(S.adminTry||0)+1)<5)setTimeout(()=>{S.admin=null;if(currentRoute()==='you')render()},1500)})}
+function adminPing(){if(S.admin!=null||!realAuth()||!S.connected)return;const key='callit.adm.'+S.me;
+ let was=false;try{was=localStorage.getItem(key)==='1'}catch(_){}S.admin=was;
+ API('/api/admin/overview?ping=1').then(()=>{S.admin=true;try{localStorage.setItem(key,'1')}catch(_){}if(currentRoute()==='you')render()})
+ .catch(e=>{const m=e.message||'';
+  /* Only a real "not an admin" answer hides it. Anything else (session still loading, network) is retried. */
+  if(/isn.t an admin|admin access|forbidden|not_admin|403/i.test(m)){S.admin=false;try{localStorage.removeItem(key)}catch(_){}if(currentRoute()==='you')render();return}
+  if((S.adminTry=(S.adminTry||0)+1)<6)setTimeout(()=>{S.admin=null;adminPing()},1500*S.adminTry)})}
 const agoT=iso=>{const m=(Date.now()-Date.parse(iso))/6e4;return m<1?'now':m<60?Math.round(m)+'m':m<1440?Math.round(m/60)+'h':Math.round(m/1440)+'d'};
 function vAdmin(){if(!ADM.data&&!ADM.err)loadAdmin();
  if(ADM.err)return `<div class="empty"><b class="h2">Admins only</b><p>${esc(String(ADM.err).replace(/\.+$/,''))}.${/session expired/i.test(ADM.err)?'':' Add your username to <code>ADMIN_HANDLES</code> in Vercel (comma-separated), then reload.'}</p><button class="btn primary" data-act="admretry">Try again</button></div>`;
@@ -1864,7 +1869,7 @@ function pboard(rows,tot){const d24=rows.reduce((a,[k,amt])=>{const t=T[k],v=usd
  const st=statsOf(S.me);
  return `<div class="pboard ${up?'is-up':'is-down'}">${wvid()}
  <div class="pbtop"><span class="pblab">Portfolio</span><span class="pbtr"><span class="stlive"><i></i>Live</span><button class="ib sm pbmore" data-act="wmenu" aria-label="Wallet options" title="Wallet options">${ic('more',18)}</button></span></div>
- <div class="pbval num${fl}" aria-live="polite">${tot<1e6?'$'+tot.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}):fmtUsd(tot)}</div>
+ <div class="pbval num${fl}${REALW()&&!S.balAt&&!S.balCached?' pbload':''}" aria-live="polite">${REALW()&&!S.balAt&&!S.balCached?'<span class="pbsk"></span>':tot<1e6?'$'+tot.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}):fmtUsd(tot)}</div>
  <div class="pbchg num"><span class="${up?'up':'down'}">${ic(up?'up':'down',13)} ${money(d24)} (${fmtPct(p24)})</span><span class="muted">today</span>${st.n?`<span class="pbdot"></span><span class="${st.pnl>=0?'up':'down'}">${money(st.pnl)}</span><span class="muted">all-time</span>`:''}</div>
  ${segs.length?`<div class="pbbar" role="img" aria-label="Allocation">${top.map(x=>`<i style="flex:${x.v};background:${col(x.k)}"></i>`).join('')}${rest?`<i style="flex:${rest};background:var(--muted)"></i>`:''}</div>
  <div class="pbleg">${top.map(x=>`<span><i style="background:${col(x.k)}"></i>${esc(symOf(x.k))} <b class="num">${Math.round(x.v/tot*100)}%</b></span>`).join('')}${rest?`<span><i style="background:var(--muted)"></i>Other <b class="num">${Math.round(rest/tot*100)}%</b></span>`:''}</div>`
@@ -4522,7 +4527,9 @@ window.callitApplySession=(p,o={})=>{
  scopeLocal(ownerOf(p));
  try{localStorage.setItem('callit.lastProfile',JSON.stringify(p))}catch(_){}
  const first=!S.connected,prevAddr=S.addr;setTimeout(()=>loadPrem(1),300);if(first)setTimeout(()=>dailyPop(),2500);if(p.banned_at)setTimeout(()=>blockedSelf(),600);if(first)nextArtOnLogin();S.connected=true;S.profile=p;S.me=p.handle;S.addr=p.wallet_address||'';
- if(realAuth()&&S.addr!==prevAddr){S.bal={SOL:0};S.activity=[];S.chainTx=[];S.chainAt=0;S.balAt=0;for(const k in RAW)delete RAW[k];S.swap.amt=''}
+ if(realAuth()&&S.addr!==prevAddr){S.bal={SOL:0};S.activity=[];S.chainTx=[];S.chainAt=0;S.balAt=0;S.balCached=0;for(const k in RAW)delete RAW[k];S.swap.amt='';
+  /* Last known balances for this wallet show straight away (shown, never spent: RAW stays empty until fresh) */
+  try{const c=JSON.parse(localStorage.getItem('callit.bal.'+S.addr)||'null');if(c&&c.b&&Date.now()-c.at<7*864e5){S.bal=c.b;Object.entries(c.dec||{}).forEach(([k,d])=>{if(d!=null&&DEC[k]==null)DEC[k]=d});S.balCached=1}}catch(_){}}
  C[S.me]=C[S.me]||{h:S.me,win:0,avg:0,calls:0,best:0,followers:0};
  const owner=ownerOf(p);if(PROF._o!==owner)PROF={_o:owner};/* never show another account's picture, banner or bio */
  PROF={...PROF,name:p.display_name??PROF.name??'',bio:p.bio??PROF.bio??'',web:p.website??PROF.web??'',x:p.x_handle??PROF.x??'',avatar:p.avatar_url||PROF.avatar,banner:p.banner_url||PROF.banner};saveProf();

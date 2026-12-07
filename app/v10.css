@@ -1567,3 +1567,6 @@ html.sb-on::-webkit-scrollbar,.sb-on::-webkit-scrollbar{width:9px;height:9px}
 @media (max-width:760px){.scrim{-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}.scrim .modal,.scrim .asheet,#sheet .sh{-webkit-backdrop-filter:blur(16px) saturate(150%);backdrop-filter:blur(16px) saturate(150%)}}
 /* Callerboard placeholder rows while callers load */
 .lbskel td{padding:0!important;border:0!important}.lbskel .pskel{border-bottom:1px solid var(--line)}
+/* Wallet value placeholder until the first balance arrives (no cached balance yet) */
+.pbval .pbsk{display:inline-block;width:150px;height:.8em;border-radius:10px;vertical-align:middle;background:linear-gradient(90deg,color-mix(in srgb,var(--text) 8%,transparent),color-mix(in srgb,var(--text) 18%,transparent),color-mix(in srgb,var(--text) 8%,transparent));background-size:200% 100%;animation:pbsk 1.2s linear infinite}
+@keyframes pbsk{from{background-position:200% 0}to{background-position:0 0}}
