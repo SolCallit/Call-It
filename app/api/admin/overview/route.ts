@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { json } from '@/lib/db/me';
 import { requireAdmin } from '@/lib/db/admin';
+import { timed, mark } from '@/lib/obs/timing';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -10,7 +11,7 @@ export const dynamic = 'force-dynamic';
  * Access: signed-in users whose handle is in ADMIN_HANDLES (or wallet in ADMIN_WALLETS), comma-separated env vars.
  * ?ping=1 only checks access.
  */
-export async function GET(req: Request) {
+export const GET = timed('admin/overview', async (req: Request) => {
   const a = await requireAdmin(req);
   if (a instanceof NextResponse) return a;
   const { db } = a;
@@ -49,4 +50,4 @@ export async function GET(req: Request) {
     txs: (tl.data || []).map((x) => ({ ...x, profile_id: undefined, handle: H.get(x.profile_id) || null })),
     posts: (pl.data || []).map((x) => ({ ...x, profile_id: undefined, handle: H.get(x.profile_id) || null })),
   });
-}
+});

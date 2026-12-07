@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { timed, mark } from '@/lib/obs/timing';
 import { verifyPrivyToken } from '@/lib/auth/privy-server';
 import { isAddress, rpc, TOKEN_2022_PROGRAM, TOKEN_PROGRAM } from '@/lib/solana/rpc';
 
@@ -8,8 +9,9 @@ export const dynamic = 'force-dynamic';
 type ParsedAccount = { account: { data: { parsed: { info: { mint: string; tokenAmount: { amount: string; decimals: number } } } } } };
 
 /** GET /api/wallet/balances?owner=<address> — SOL plus every SPL / Token-2022 balance above zero. */
-export async function GET(req: Request) {
+export const GET = timed('wallet/balances', async (req: Request) => {
   if (!(await verifyPrivyToken(req))) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+  mark('auth');
   const owner = new URL(req.url).searchParams.get('owner');
   if (!isAddress(owner)) return NextResponse.json({ error: 'invalid_owner' }, { status: 400 });
 
@@ -20,6 +22,7 @@ export async function GET(req: Request) {
       rpc<{ value: ParsedAccount[] }>('getTokenAccountsByOwner', [owner, { programId: TOKEN_PROGRAM }, opts]),
       rpc<{ value: ParsedAccount[] }>('getTokenAccountsByOwner', [owner, { programId: TOKEN_2022_PROGRAM }, opts]),
     ]);
+    mark('rpc');
 
     // One wallet can hold several accounts for the same mint: sum them.
     const byMint = new Map<string, { raw: bigint; decimals: number }>();
@@ -47,4 +50,4 @@ export async function GET(req: Request) {
     console.error('[wallet/balances]', e);
     return NextResponse.json({ error: 'rpc_unavailable' }, { status: 502 });
   }
-}
+});

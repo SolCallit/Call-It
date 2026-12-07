@@ -3,6 +3,7 @@ import { gateOn, openPath } from '@/lib/access';
 import { NextResponse } from 'next/server';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { verifyPrivyToken } from '@/lib/auth/privy-server';
+import { timed, mark } from '@/lib/obs/timing';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 
 export type Me = { id: string; handle: string; wallet_address: string | null };
@@ -20,6 +21,7 @@ export const dbOrNull = () => supabaseAdmin();
 export async function requireMe(req: Request): Promise<Authed | NextResponse> {
   const privyId = await verifyPrivyToken(req);
   if (!privyId) return json({ error: 'unauthorized' }, 401);
+  mark('auth');
   const db = supabaseAdmin();
   if (!db) return json({ error: 'database_not_configured' }, 503);
   const gate = gateOn();
@@ -27,6 +29,7 @@ export async function requireMe(req: Request): Promise<Authed | NextResponse> {
   let { data, error } = await db.from('profiles').select(cols + ', banned_at').eq('privy_id', privyId).maybeSingle();
   // Before migration 0032 there's no banned_at column: read without it.
   if (error && /banned_at/.test(error.message)) ({ data, error } = await db.from('profiles').select(cols).eq('privy_id', privyId).maybeSingle());
+  mark('db_profile');
   if (error) return json({ error: 'db_read', detail: error.message }, 500);
   if (!data) return json({ error: 'no_profile' }, 404);
   const row = data as unknown as Me & { access_at?: string | null; banned_at?: string | null };

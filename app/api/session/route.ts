@@ -1,5 +1,6 @@
 import { adminHandles } from '@/lib/db/admin';
 import { NextResponse } from 'next/server';
+import { timed, mark } from '@/lib/obs/timing';
 import { verifyPrivyToken, getPrivyUser } from '@/lib/auth/privy-server';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { toHandle } from '@/lib/auth/handle';
@@ -15,11 +16,13 @@ export const dynamic = 'force-dynamic';
  * Called by the client right after Privy sign-in.
  * Verifies the Privy token, then creates or refreshes the user's Callit profile.
  */
-export async function POST(req: Request) {
+export const POST = timed('session', async (req: Request) => {
   const privyId = await verifyPrivyToken(req);
   if (!privyId) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+  mark('auth');
 
   const info = await getPrivyUser(privyId);
+  mark('privy_user');
   const db = supabaseAdmin();
 
   // A signed-in user must never be locked out because the database is missing or failing.
@@ -81,7 +84,7 @@ export async function POST(req: Request) {
     if (again.data) return NextResponse.json({ profile: again.data, isNew: false, persisted: true });
   }
   return fallback('handle_taken');
-}
+});
 
 /** Links a brand-new account to whoever invited it. Never yourself; silently skipped before migration 0029. */
 async function attachReferral(db: NonNullable<ReturnType<typeof supabaseAdmin>>, profileId: string, code: string) {
