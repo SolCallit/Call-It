@@ -1565,3 +1565,5 @@ html.sb-on::-webkit-scrollbar,.sb-on::-webkit-scrollbar{width:9px;height:9px}
 .lcsub{margin-top:10px}.lcsub + *{margin-top:10px}
 /* Lighter glass blur on phones so pop-ups stay smooth on low-end devices */
 @media (max-width:760px){.scrim{-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}.scrim .modal,.scrim .asheet,#sheet .sh{-webkit-backdrop-filter:blur(16px) saturate(150%);backdrop-filter:blur(16px) saturate(150%)}}
+/* Callerboard placeholder rows while callers load */
+.lbskel td{padding:0!important;border:0!important}.lbskel .pskel{border-bottom:1px solid var(--line)}

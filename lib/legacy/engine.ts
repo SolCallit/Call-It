@@ -902,6 +902,7 @@ document.addEventListener('focusout',e=>{const box=e.target.closest&&e.target.cl
 
 /* ---------- views ---------- */
 function homeTabs(){return catBar()+`<div class="tabs" role="tablist">${[['foryou','For you'],['following','Following'],['community','Community'],['watchlist','Watchlist']].map(([k,l])=>`<button role="tab" aria-selected="${S.tab===k}" class="${S.tab===k?'on':''}" data-act="tab" data-f="${k}">${l}</button>`).join('')}</div>`}
+function skelPosts(n=3,label='Loading'){return `<div aria-busy="true">${Array.from({length:n},()=>`<div class="post pskel" aria-hidden="true"><span class="av md"></span><div><i></i><i></i><i></i><b></b></div></div>`).join('')}<p class="sr-only" role="status">${label}</p></div>`}
 function vHome(){let list=calls.filter(k=>visible(k)&&(S.cat==='all'||catOf(k)===S.cat)),empty=catEmpty();
  if(S.cat==='perps'&&S.tab!=='community')return homeTabs()+perpsLocked();
  if(S.tab==='community')return homeTabs()+vCommunity();
@@ -1833,7 +1834,7 @@ function vLeaders(){if(S.lbv==='latest')return vLatestCalls();if(S.lbv==='points
  if(st&&!L.length)return lbToggle()+head+`<div class="empty"><b class="h2">The board is wide open</b><p>No calls in this window yet. Make the first one and take #1.</p><button class="btn primary" data-act="newcall">Make a call</button></div>`;
  return lbToggle()+head+pod+`<div class="tablewrap" style="border-top:1px solid var(--line)"><table><thead><tr><th>Rank</th><th>Caller</th><th>PnL</th><th>Points</th><th>Win rate</th><th>Avg return</th><th>Calls</th><th>Best call</th><th></th></tr></thead><tbody>
  ${(()=>{S._lbb=lbBase(w,L);return ''})()}${L.map((c,i)=>`<tr class="${c.h===S.me?'mine':''}${i<5?' top'+(i+1):''}" data-go="#/profile/${c.h}"><td class="rkc"><span class="rkn">${i+1}</span>${lbMove(S._lbb,c.h,i)}</td><td><div class="person">${i<5?`<span class="lbemo" aria-hidden="true">${LBEMO[i]}</span>`:''}${avatar(c.h)}${esc(c.h)}${vbadge(c.h)}${wstreak(c.streak)}</div></td><td class="num lbpnl ${(c.pnl||0)>=0?'up':'down'}">${money(c.pnl||0)}</td><td>${lbPts(c.h,c.pts)}</td><td class="num">${c.win}%</td><td class="num ${c.avg>=0?'up':'down'}">${fmtPct(c.avg)}</td><td class="num">${c.calls}</td><td class="num ${c.best>=0?'up':'down'}">${fmtPct(c.best)}</td>
- <td>${c.h===S.me?'<span class="muted">You</span>':`<button class="btn sm ${S.following.has(c.h)?'ghost':'primary'}" data-act="follow" data-h="${c.h}">${S.following.has(c.h)?'Following':'Follow'}</button>`}</td></tr>`).join('')}</tbody></table></div>${(()=>{RANKS.lbt={};L.forEach((c,i)=>RANKS.lbt[c.h]=i);return ''})()}
+ <td>${c.h===S.me?'<span class="muted">You</span>':`<button class="btn sm ${S.following.has(c.h)?'ghost':'primary'}" data-act="follow" data-h="${c.h}">${S.following.has(c.h)?'Following':'Follow'}</button>`}</td></tr>`).join('')}${!st&&!L.length?Array.from({length:6},()=>`<tr class="lbskel" aria-hidden="true"><td colspan="10"><div class="post pskel"><span class="av md"></span><div><i></i><i></i></div></div></td></tr>`).join(''):''}</tbody></table></div>${(()=>{RANKS.lbt={};L.forEach((c,i)=>RANKS.lbt[c.h]=i);return ''})()}
  ${me>=0?(()=>{const t=tierOf(S.me);return `<div class="myrank"><span>Your rank</span><b class="num">#${me+1}</b>${lbMove(S._lbb,S.me,me)}<span class="muted">${L[me].win}% win · ${L[me].calls} calls · <b class="${(L[me].pnl||0)>=0?'up':'down'}">${money(L[me].pnl||0)}</b></span><span class="mypts"><b class="num">${(L[me].pts||0).toLocaleString()} pts</b><span class="lbpbar"><i style="width:${Math.max(4,t.pct)}%"></i></span><small>${t.name}${t.next?` · ${t.need.toLocaleString()} to ${t.next}`:''}</small></span></div>`})():S.connected?(()=>{const t=tierOf(S.me);return `<div class="myrank"><span>Your points</span><b class="num">${t.xp.toLocaleString()}</b><span class="mypts"><span class="lbpbar"><i style="width:${Math.max(4,t.pct)}%"></i></span><small>${t.name}${t.next?` · ${t.need.toLocaleString()} to ${t.next}`:''} · 10 calls to get ranked</small></span></div>`})():''}
  <p class="hint pad">A call wins once it hits its target or reaches +50%, and a win stays a win. Calls pay out the minute they hit target. Bought-in calls earn the most. 🔥 = wins in a row. Daily check-in and quest points count toward rewards, not this rank. ▲▼ show moves since yesterday.</p>`}
 function vLeadersOld(){return topCalls()+`<div class="pad" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span class="muted">Ranked by win rate. Minimum 10 calls. Sponsored calls don't count.</span>
@@ -2096,7 +2097,7 @@ function vProfile(h){if(!h&&S.connected)h=S.me;if(h&&h===S.me&&realAuth()&&Date.
  <div class="pdash">${me?ytdCard():''}
  <div class="pstats p6 num">${(()=>{const st=statsOf(h);return `<div><span>All-time PnL</span><b class="${st.n?(st.pnl>=0?'up':'down'):''}">${st.n?money(st.pnl):'—'}</b></div><div><span>Volume</span><b>${st.vol?fmtUsd(st.vol):'—'}</b></div>`})()}<div><span>Win rate</span><b>${c.calls?c.win+'%':'—'}</b></div><div><span>Avg return</span><b>${c.calls?fmtPct(c.avg):'—'}</b></div><div><span>Calls</span><b>${c.calls}</b></div><div><span>Best call</span><b>${c.best?fmtPct(c.best):'—'}</b></div></div></div></div>
  <div class="tabs" style="position:static">${[['calls','Calls'],['holdings','Holdings'],['activity','Activity']].map(([k,l])=>`<button class="${(S.ptab||'calls')===k?'on':''}" data-act="ptab" data-f="${k}">${l}</button>`).join('')}</div>
- <div id="feed">${ptabBody(h,me)||profPosts(h,me,mine)||`<div class="empty"><b>No calls yet</b>${me?'<p>Your calls and their performance show up here.</p><button class="btn primary" data-act="newcall">Make a call</button>':''}</div>`}</div>`}
+ <div id="feed">${ptabBody(h,me)||profPosts(h,me,mine)||(S.live==='wait'?skelPosts(3,'Loading calls'):'')||`<div class="empty"><b>No calls yet</b>${me?'<p>Your calls and their performance show up here.</p><button class="btn primary" data-act="newcall">Make a call</button>':''}</div>`}</div>`}
 
 /* Caller card: a dark tech card per caller (React Bits Electric Border + Letter Glitch, see components/fx). Rank sets the current. */
 function techCallerCard(h,nm){const c=C[h]||{},r=rankOf(h),t=tierOf(h),av=(h===S.me&&PROF.avatar)||AVURL[h]||'';
@@ -2857,7 +2858,7 @@ function searchModal(){S.stf=TF_OK.includes(S.stf)?S.stf:'1h';S.sk=SK.some(x=>x[
 const NOTIFS=[];
 const MOCK_NOTIFS=NOTIFS.slice();
 /* Real notifications from the backend replace the demo ones for signed-in users. */
-window.callitSetNotifs=list=>{const now=Date.now();
+window.callitSetNotifs=list=>{const now=Date.now();window.NOTIFS_OK=1;
  const before=NOTIFS.map(n=>n.id+':'+n.unread).join();
  NOTIFS.splice(0,NOTIFS.length,...(list?list.map(n=>({id:n.id,real:1,k:NKIND[n.kind]?n.kind:'system',h:n.actor_handle||null,t:n.title,body:n.body||'',go:n.link||'#/notifications',m:Math.max(0,Math.round((now-Date.parse(n.created_at))/6e4)),unread:n.read_at?0:1})):MOCK_NOTIFS.map(n=>({...n}))));
  if(NOTIFS.map(n=>n.id+':'+n.unread).join()===before)return;
@@ -2875,7 +2876,7 @@ function notifsModal(){modal('Notifications',unreadN()?`${unreadN()} new`:'You\'
 function vNotifs(){const f=S.nt||'all',list=NOTIFS.filter(n=>f==='all'||(f==='social'?SOCIALK.has(n.k):n.k===f));
  return `<a class="alertcta" href="#/alerts">${ic('bell',18)}<span class="grow"><b>${pushState()==='on'?'Alerts are on':'Get alerts when the app is closed'}</b><span class="hint">${pushState()==='on'?'Wallet tracking, token bells, caller moves':'Track wallets, bell tokens, follow callers'}</span></span>${ic('back',16)}</a><div class="tabs" role="tablist">${[['all','All'],['social','Social'],['calls','Calls'],['earn','Earnings'],['alerts','Alerts']].map(([k,l])=>`<button class="${f===k?'on':''}" data-act="nt" data-f="${k}">${l}${k==='all'&&unreadN()?` <span class="ncount">${unreadN()}</span>`:''}</button>`).join('')}</div>
  ${unreadN()?`<div class="fline"><span>${unreadN()} unread</span><button data-act="nall">Mark all as read</button></div>`:''}
- <div class="nlist full">${list.map(nrow).join('')||'<div class="empty"><b>Nothing here yet</b></div>'}</div>`}
+ <div class="nlist full">${list.map(nrow).join('')||(SYNC()&&!window.NOTIFS_OK?skelPosts(4,'Loading notifications'):'<div class="empty"><b>Nothing here yet</b></div>')}</div>`}
 function settingsModal(){const th=document.documentElement.dataset.theme||'system',col=document.body.classList.contains('collapsed');
  modal('Settings','',`<div class="field"><label>Theme</label><div class="seg">${[['system','System'],['dark','Navy'],['light','White']].map(([k,l])=>`<button class="${th===k?'on':''}" data-act="settheme" data-f="${k}">${l}</button>`).join('')}</div></div>
  <div class="field"><label>App</label><button class="btn ghost block" data-act="install">${ic('down',16)} Install Callit on this device</button></div>
@@ -3565,7 +3566,7 @@ function sendReply(id){if(!S.connected)return connectModal();const k=postBy(id),
  repliesOf(k).unshift({h:S.me,t:v,ago:'now',likes:0,rts:0,reps:0,media:md,mine:1,pid:parent,cl:k.c===S.me||!!rm.mec,b:!!rm.meb});
  if(SYNC())upMedia(md).then(media=>bg('/api/posts/replies',{ref:String(k.id),body:v,media,parent:parent||undefined})).catch(()=>toast('Your reply couldn’t be saved'));
  k.replies=(k.replies||0)+1;RDRAFT.media=[];RTO.pid=null;RTO.h='';if(parent)ROPEN.add(parent);render();toast('Reply posted')}
-function vPost(id){const k=postBy(id);if(!k)return `<div class="empty"><b class="h2">This post is gone</b><p>It may have been removed.</p><a class="btn primary" href="#/home">Back to Home</a></div>`;
+function vPost(id){const k=postBy(id);if(!k&&S.live==='wait')return skelPosts(1,'Loading post');if(!k)return `<div class="empty"><b class="h2">This post is gone</b><p>It may have been removed.</p><a class="btn primary" href="#/home">Back to Home</a></div>`;
  if(k.t&&!T[k.t]){loadLiveToken(k.t,1);return `<div class="empty"><b>Loading this call…</b></div>`}
  const t=T[k.t],n=nums(k),r=rankOf(k.c),reps=repliesOf(k);if(k.kind==='meme'&&k.srv)setTimeout(peakSync,300);
  const trade=k.kind==='random'?'':k.perp?perpPanel(k):n?`<div class="tpanel"><a class="ccard${hitOf(k)?' ishit':''}${k.sold?' issold':''}" href="#/token/${t.key}">${tokav(t.key)}<div class="cn"><b>${esc(t.name)}</b><span>$${t.sym} <span class="chain">${t.chain}</span></span></div>${mkt(k)}${stamps(k)}</a>
