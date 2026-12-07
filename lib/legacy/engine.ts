@@ -1716,12 +1716,14 @@ setInterval(()=>{if(!document.hidden&&currentRoute()==='callerboard')loadCallers
 function lbActivity(n=8){const rec=calls.filter(k=>k.srv&&k.kind==='meme'&&k.t&&!k.sponsored).sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,n);
  if(!rec.length)return '';return `<section class="lbfeed" aria-label="Latest calls"><div class="lbfh"><span class="stlive"><i></i>Live</span><b>Latest calls</b></div>${rec.map(k=>{const p=perf(k);return `<a class="lbfi" href="#/post/${k.id}">${avatar(k.c)}<span class="grow"><b>@${esc(k.c)}</b> called <b>$${esc(symOf(k.t))}</b> at ${fmtUsd(k.entry)}<small class="muted"> · ${esc(k.ago)}</small></span><em class="num ${p==null?'muted':p>=0?'up':'down'}">${p==null?'—':pctS(p)}</em></a>`}).join('')}</section>`}
 /* Callerboard has two views. Latest calls is just a live feed: it never touches the ranking. */
-function lbToggle(){const v=['latest','points','refs'].includes(S.lbv)?S.lbv:'rank';return `<div class="pad" style="padding-bottom:0"><div class="seg wide lbtog" role="tablist">${[['rank','Rankings'],['points','Points'],['refs','Referrals'],['latest','Latest calls']].map(([k,l])=>`<button role="tab" aria-selected="${v===k}" class="${v===k?'on':''}" data-act="lbv" data-f="${k}">${l}</button>`).join('')}</div></div>`}
+function lbToggle(){const v=['latest','points','refs'].includes(S.lbv)?S.lbv:'rank';return `<div class="pad" style="padding-bottom:0"><div class="seg wide lbtog" role="tablist">${[['rank','Rankings'],['points','Points'],['refs','Referrals'],['latest','Calls']].map(([k,l])=>`<button role="tab" aria-selected="${v===k}" class="${v===k?'on':''}" data-act="lbv" data-f="${k}">${l}</button>`).join('')}</div></div>`}
 /* Latest calls: this week's top 10 call cards plus the live list of every new call. Rankings stay on their own tab. */
 function vLatestCalls(){if(SYNC()&&Date.now()-(S.lcAt||0)>2e4){S.lcAt=Date.now();loadPosts()}
- const top=topCalls(),act=lbActivity(40);
- return lbToggle()+top+(act?(top?'':'<div style="height:10px"></div>')+act:'')+(!top&&!act?'<div class="empty"><b class="h2">No calls yet</b><p>Every new call shows up here live. Be the first.</p><button class="btn primary" data-act="newcall">Make a call</button></div>':'')
- +'<p class="hint pad">Newest first, updated live. Tap a call to open it. This view doesn’t affect rankings.</p>'}
+ const v=S.lcv==='latest'?'latest':'top',top=topCalls(),act=lbActivity(40);
+ const sub=`<div class="pad lcsub" style="padding-bottom:0">${vseg('lcv',[['top','Top calls','crown'],['latest','Latest calls','clock']],v,'Calls')}</div>`;
+ const none=`<div class="empty"><b class="h2">No calls yet</b><p>Every new call shows up here live. Be the first.</p><button class="btn primary" data-act="newcall">Make a call</button></div>`;
+ const body=v==='top'?(top||'<div class="empty"><b class="h2">No top calls this week yet</b><p>Calls that run show up here.</p></div>'):(act||none);
+ return lbToggle()+sub+body+`<p class="hint pad">${v==='top'?'This week’s best calls by how far they ran.':'Newest first, updated live.'} Tap a call to open it. This view doesn’t affect rankings.</p>`}
 const LBEMO=['👑','🥈','🥉','🏅','🎖️'];
 /* Points board: verified points this month (or all time). The top of the month board gets paid once monthly rewards switch on. */
 const PTB={},REFD={};
@@ -1847,7 +1849,13 @@ let WPREV=null;
 const wfx=k=>`<div class="wfx" aria-hidden="true" data-island="wfx" data-key="${k}" data-props='{"kind":"${k}"}'></div>`;
 /* Portfolio card background: the planet or the rings clip. Switches each time you come back / sign in again. */
 function pfClip(){try{let c=localStorage.getItem('callit.pfclip')||'rings';if(!sessionStorage.getItem('callit.pfflip')){c=c==='planet'?'rings':'planet';localStorage.setItem('callit.pfclip',c);sessionStorage.setItem('callit.pfflip','1')}return c}catch(_){return 'planet'}}
-const wvid=()=>{const c=pfClip();return `<div class="wfx wvid wv-${c}" aria-hidden="true"><video src="/wallet/${c}.mp4" poster="/wallet/${c}.jpg" autoplay muted loop playsinline preload="auto" disablepictureinpicture></video></div>`};
+const wvid=()=>{const c=pfClip();return `<div class="wfx wvid wv-${c}" aria-hidden="true" data-wvid="${c}" style="background-image:url(/wallet/${c}.jpg)"></div>`};
+const WV={};let WVQ=0;
+function wvAttach(){WVQ=0;document.querySelectorAll('.wvid[data-wvid]').forEach(h=>{const c=h.dataset.wvid;let v=WV[c];
+ if(!v){v=document.createElement('video');v.muted=true;v.loop=true;v.playsInline=true;v.autoplay=true;v.preload='auto';['muted','playsinline','disablepictureinpicture'].forEach(a=>v.setAttribute(a,''));v.src='/wallet/'+c+'.mp4';WV[c]=v}
+ if(v.parentNode!==h){h.appendChild(v)}if(v.paused&&!document.hidden&&!matchMedia('(prefers-reduced-motion: reduce)').matches)v.play().catch(()=>{})})}
+new MutationObserver(()=>{if(!WVQ&&document.querySelector('.wvid[data-wvid]')){WVQ=1;requestAnimationFrame(wvAttach)}}).observe(document.body,{childList:true,subtree:true});
+document.addEventListener('visibilitychange',()=>{Object.values(WV).forEach(v=>{if(document.hidden)v.pause();else if(v.isConnected)v.play().catch(()=>{})})});
 function pboard(rows,tot){const d24=rows.reduce((a,[k,amt])=>{const t=T[k],v=usd(k,amt)||0,c=t&&t.chg!=null&&isFinite(t.chg)?t.chg:0;return a+(v-v/(1+c/100))},0),
  base=tot-d24,p24=base>0?d24/base*100:0,up=d24>=0,fl=WPREV==null||Math.abs(tot-WPREV)<.005?'':tot>WPREV?' fl-up':' fl-dn';WPREV=tot;
  const segs=rows.map(([k,a])=>({k,v:usd(k,a)||0})).filter(x=>x.v>0),top=segs.slice(0,4),rest=segs.slice(4).reduce((a,x)=>a+x.v,0);
@@ -1873,7 +1881,7 @@ function vWallet(){if(!S.connected)return `<div class="empty"><b class="h2">No w
  else if(wc==='assets')body=`${acts}${vAssets(rows)}<div id="walords">${ordersList()}</div>`;
  else if(wc==='hist')body=hist;
  else body=`<div class="wcbody">${pboard(rows,tot)}</div>${acts}`;
- return `<div class="pad wpage"><div class="wbg" aria-hidden="true">${walletArt(artSeed(),4,'art wbgart')}</div><div class="wcsw wtabs">${vseg('wcard',[['pf','Portfolio','wallet'],['assets','Assets','list'],['hist','History','clock'],['earn','Earnings','crown']],wc,'Wallet sections')}</div><div class="wtabbody">${body}</div></div>`}
+ return `<div class="pad wpage"><div class="wbg" aria-hidden="true">${walletArt(artSeed(),4,'art wbgart')}</div><div class="wcsw wtabs">${vseg('wcard',[['pf','Portfolio','wallet'],['assets','Assets','list'],['hist','History','clock'],['earn','Earnings','crown']],wc,'Wallet sections')}</div><div class="wtabbody${Date.now()-(S.wtabAt||0)<350?' anim':''}">${body}</div></div>`}
 
 /* ---------- caller earnings + Claim ----------
  * Calls pay once they hold 2X on a rolling-average MC (a wick doesn't count).
@@ -4629,7 +4637,7 @@ document.addEventListener('click',e=>{
   spotf:()=>{S.sf=b.dataset.f;render()},
   spotclear:()=>{S.sq='';render();setTimeout(()=>{const i=$('#sq');i&&i.focus()},30)},
   spotretry:()=>{LIVE.err.verified=0;delete LIVE.feeds.verified;loadFeed('verified');render()},
-  admretry:()=>{ADM.err=null;ADM.tries=0;loadAdmin();render()},wcard:()=>{if(S.wcard===b.dataset.f)return;if(slideTo(b)&&!b.dataset.slid){b.dataset.slid=1;return setTimeout(()=>b.isConnected?b.click():null,170)}S.wcard=b.dataset.f;render()},
+  admretry:()=>{ADM.err=null;ADM.tries=0;loadAdmin();render()},wcard:()=>{if(S.wcard===b.dataset.f)return;if(slideTo(b)&&!b.dataset.slid){b.dataset.slid=1;return setTimeout(()=>b.isConnected?b.click():null,170)}S.wcard=b.dataset.f;S.wtabAt=Date.now();render()},
   buycustom:()=>{const cur=PREF.buy&&!BUY_STD.includes(PREF.buy)?PREF.buy:'';
    modal('Custom buy amount','Your one-tap buy on calls. Any amount from 0.01 to 100 SOL.',`<label class="solin ssin"><input id="cbamt" class="num" inputmode="decimal" placeholder="e.g. 0.3" value="${esc(cur)}" aria-label="Buy amount in SOL"><span class="muted">SOL</span></label><div class="err" id="cberr"></div><button class="btn primary block" id="cbgo">Save amount</button>`,
     m=>{const i=$('#cbamt',m);setTimeout(()=>i.focus(),60);const go=()=>{const v=parseFloat(String(i.value).replace(',','.'));if(!(v>=0.01&&v<=100)){$('#cberr',m).textContent='Pick an amount between 0.01 and 100 SOL.';return}
@@ -4653,7 +4661,7 @@ document.addEventListener('click',e=>{
   back:()=>goBack(),totop:()=>scrollTo({top:0,behavior:'smooth'}),
   join:()=>{const f=b.dataset.f,cm=COMMS.find(x=>x.id===f);if(cm&&!S.joined.has(f)&&!commHeld(cm)){toast(`Buy $${commSym(cm)} to join this room`);return S.connected?quickBuy(cm.sym):connectModal()}S.joined.has(f)?S.joined.delete(f):S.joined.add(f);toast(S.joined.has(f)?'Joined':'Left the community');render()},
   msend:()=>{const i=$('#msgin'),v=i&&i.value.trim();if(!v)return;const g=guardPublic(v,[location.hostname]);if(!g.ok)return toast(g.reason==='link'?'Links outside trusted sites are blocked in rooms':g.reason==='key'?'That looks like a private key. Never share it.':'That message looks like a scam line, so it wasn’t sent');S.joined.add(b.dataset.f);(MSG[b.dataset.f]=MSG[b.dataset.f]||[]).push([S.me,v,'now']);render();const m=$('#msgs');m&&m.lastElementChild&&m.lastElementChild.scrollIntoView({block:'end',behavior:'smooth'});setTimeout(()=>{const n=$('#msgin');n&&n.focus()},50)},
-  ptab:()=>{S.ptab=b.dataset.f;render()},connect:()=>connectModal(),search:()=>searchModal(),notifs:()=>notifsModal(),settings:()=>{closeModal();if(isPhone())document.body.classList.add('collapsed');location.hash='#/settings'},
+  ptab:()=>{S.ptab=b.dataset.f;render()},lcv:()=>{if(S.lcv===b.dataset.f)return;S.lcv=b.dataset.f;render()},connect:()=>connectModal(),search:()=>searchModal(),notifs:()=>notifsModal(),settings:()=>{closeModal();if(isPhone())document.body.classList.add('collapsed');location.hash='#/settings'},
   disconnect:()=>act2.disconnect(),
   me:()=>S.connected?location.hash='#/you':connectModal(),
   logout:()=>modal('Log out of Callit?','Your wallet and everything you saved stay on your account. Sign back in any time.',`<button class="btn block" style="background:var(--down);color:#fff;border-color:var(--down)" id="logo">Log out</button><button class="btn ghost block" data-act="close" style="margin-top:8px">Cancel</button>`,m=>$('#logo',m).onclick=()=>{closeModal();act2.disconnect()}),

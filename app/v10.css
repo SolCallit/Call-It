@@ -1551,3 +1551,17 @@ html.sb-on::-webkit-scrollbar,.sb-on::-webkit-scrollbar{width:9px;height:9px}
 #sheet.open .sh{transform:translate(-50%,-50%) scale(1)!important;opacity:1}
 #sheet .sh-scrim{-webkit-backdrop-filter:blur(14px) saturate(140%);backdrop-filter:blur(14px) saturate(140%);background:rgba(3,9,16,.42)!important}
 @media (prefers-reduced-motion:reduce){.scrim .modal,.scrim .asheet{animation:none}#sheet .sh{transition:none!important}}
+
+/* ---------- Dec 7 launch polish ---------- */
+/* Wallet clip: one persistent video, poster shows instantly underneath */
+.pboard > .wvid{background:center/cover no-repeat;background-position:70% 50%}
+.pboard > .wvid video{transform:translateZ(0);backface-visibility:hidden}
+.wtabbody{animation:none}
+.wtabbody.anim{animation:wtab .28s cubic-bezier(.2,.8,.2,1)}
+@media (max-width:420px){.wtabs .seg button svg,.wtabs .tgl button svg{display:none}.wtabs .seg button,.wtabs .tgl button{font-size:13px;padding-left:6px;padding-right:6px}}
+/* Profile Calls/Holdings/Activity bar: no longer sticks (content was showing through it while scrolling) */
+.tabs:has(> [data-act="ptab"]),body.bars-off .tabs:has(> [data-act="ptab"]){position:relative!important;top:auto!important;z-index:1;transform:none!important;background:var(--bg)!important;-webkit-backdrop-filter:none;backdrop-filter:none}
+/* Callerboard > Calls sub-tabs */
+.lcsub{margin-top:10px}.lcsub + *{margin-top:10px}
+/* Lighter glass blur on phones so pop-ups stay smooth on low-end devices */
+@media (max-width:760px){.scrim{-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}.scrim .modal,.scrim .asheet,#sheet .sh{-webkit-backdrop-filter:blur(16px) saturate(150%);backdrop-filter:blur(16px) saturate(150%)}}
