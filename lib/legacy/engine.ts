@@ -2489,7 +2489,7 @@ function render(){if(isPhone())document.body.classList.add('collapsed');if(S.tou
    [kind, icon, tone] per title; anything not listed is a standard sheet. */
 const MKIND={'Log out of Callit?':['confirm','logout','danger'],'Clear all bookmarks?':['confirm','bookmark','danger'],'Delete post?':['confirm','trash','danger'],
  'High price impact':['confirm','market','warn'],'Confirm upgrade':['confirm','verified','accent'],
- 'Withdraw':['wallet','send'],'Withdraw privately':['wallet','lock'],'Deposit':['wallet','wallet'],'Custom buy amount':['wallet','swap'],'Export your private key':['wallet','lock'],'Swap settings':['wallet','cog'],
+ 'Withdraw':['wallet','send'],'Sending':['wallet','send'],'Withdraw privately':['wallet','lock'],'Deposit':['wallet','wallet'],'Custom buy amount':['wallet','swap'],'Export your private key':['wallet','lock'],'Swap settings':['wallet','cog'],
  'Share':['share'],'Install Callit':['share'],
  'Make a call':['compose'],'New post':['compose'],'Quote':['compose'],'New message':['compose'],'Start a chat':['compose'],'New group':['compose'],'Edit group':['compose'],'Edit profile':['compose'],'Give feedback':['compose']};
 /* The three post composers share Callit's own composer look (app/v10.css .m-post). */
@@ -2931,11 +2931,34 @@ function withdrawModal(){if(!S.connected)return connectModal(()=>withdrawModal()
    if(a>(S.bal[k]||0)+1e-12)return e.textContent=`You only have ${fmtAmt(S.bal[k]||0)} ${sy}.`;
    if(k==='SOL'&&a>+maxOf('SOL',SEND_RESERVE))return e.textContent=`Keep ${SEND_RESERVE} SOL for network fees. You can send up to ${maxOf('SOL',SEND_RESERVE)} SOL.`;
    if(k!=='SOL'&&(S.bal.SOL||0)<0.003)return e.textContent='You need a little SOL (about 0.003) to pay the network fee.';
-   const desc=`Withdraw ${fmtAmt(a)} ${sy} to ${short(to)}`;closeModal();
-   if(!real)return txRun(desc,()=>{S.bal[k]-=a;S.activity.unshift({k:'Withdrew',d:`${fmtAmt(a)} ${sy} to ${short(to)}`,t:'Just now'});render()});
-   let base;try{base=baseOf(k,a)}catch(err){return toast(err.message)}
-   realTx(desc,step=>doWithdraw({from:S.addr,to,mint:k==='SOL'?'SOL':mintOf(k),amount:base},step).then(r=>{
-    logTx({k:'Withdrew',kind:'withdraw',label:`${fmtAmt(a)} ${sy} to ${short(to)}`,signature:r.signature,in_mint:k==='SOL'?SOL_MINT:mintOf(k),in_amount:a,to_address:to,usd_value:T[k]&&T[k].price?a*T[k].price:null});if(r.pending)toast('Sent. Confirmation is taking longer than usual');return r.signature}))}})}
+   const desc=`Withdraw ${fmtAmt(a)} ${sy} to ${short(to)}`;
+   if(!real)return wdSending({k,a,to,desc},step=>new Promise(res=>{step('Sending…');setTimeout(()=>{S.bal[k]-=a;S.activity.unshift({k:'Withdrew',d:`${fmtAmt(a)} ${sy} to ${short(to)}`,t:'Just now'});res({signature:''})},1200)}));
+   let base;try{base=baseOf(k,a)}catch(err){return e.textContent=err.message}
+   wdSending({k,a,to,desc},step=>doWithdraw({from:S.addr,to,mint:k==='SOL'?'SOL':mintOf(k),amount:base},step).then(r=>{
+    logTx({k:'Withdrew',kind:'withdraw',label:`${fmtAmt(a)} ${sy} to ${short(to)}`,signature:r.signature,in_mint:k==='SOL'?SOL_MINT:mintOf(k),in_amount:a,to_address:to,usd_value:T[k]&&T[k].price?a*T[k].price:null});return r}))}})}
+/* Sending screen after Withdraw: its own page, not the home feed. Spinner -> Sent (or what went wrong),
+ * then Done takes you back to a fresh Withdraw screen, like Jupiter. If the user closes it mid-send,
+ * the result still lands as the usual toast. */
+function wdSending(x,run){const {k,a,to,desc}=x,sy=symOf(k),px=T[k]&&T[k].price;let sig='',fin=0;
+ modal('Sending','',`<div class="wds" id="wds">
+  <div class="wds-orb"><span class="wds-tok">${tokav(k)}</span><span class="wds-ring" aria-hidden="true"></span><span class="wds-ok" aria-hidden="true">${ic('check',22)}</span><span class="wds-bad" aria-hidden="true">${ic('x',22)}</span></div>
+  <div class="wds-amt num">${esc(fmtAmt(a))} <span>${esc(sy)}</span></div>
+  ${px?`<div class="wds-usd num">${fmtUsd(a*px)}</div>`:''}
+  <div class="wds-to">to <b class="num">${esc(short(to))}</b></div>
+  <div class="wds-st" id="wdsst" role="status" aria-live="polite">Preparing…</div>
+  <div class="wds-acts" id="wdsacts"></div></div>`,()=>{});
+ const box=()=>{const b=$('#wds');return b&&b.isConnected?b:null};
+ const step=msg=>{const b=box();if(b)$('#wdsst',b).textContent=msg};
+ const end=(ok,msg,pending)=>{fin=1;const b=box();
+  if(!b){/* closed mid-send: fall back to the toast */const el=$('#txt');el.className='txt show '+(ok?'ok':'bad');el.innerHTML=`<span class="txi">${ic(ok?'check':'x',18)}</span><div class="grow"><b>${esc(desc)}</b><span class="hint">${esc(msg)}</span></div>${ok&&sig?`<a class="lnk" href="https://solscan.io/tx/${sig}" target="_blank" rel="noopener noreferrer">View</a>`:''}<button class="ib" id="txx" aria-label="Dismiss">${ic('x',16)}</button>`;$('#txx').onclick=()=>el.classList.remove('show');clearTimeout(el._h);el._h=setTimeout(()=>el.classList.remove('show'),9000);return}
+  b.classList.add(ok?'done':'fail');const h=b.closest('.modal')&&b.closest('.modal').querySelector('.mhead h2');if(h)h.textContent=ok?(pending?'Sent':'Withdrawal sent'):'Withdrawal failed';
+  $('#wdsst',b).textContent=msg;
+  $('#wdsacts',b).innerHTML=ok?`${sig?`<a class="btn block" href="https://solscan.io/tx/${sig}" target="_blank" rel="noopener noreferrer">View on Solscan</a>`:''}<button class="btn primary block" id="wdsdone">Done</button>`
+   :`<button class="btn primary block" id="wdsretry">Try again</button><button class="btn block" id="wdsdone">Close</button>`;
+  const d=$('#wdsdone',b);if(d)d.onclick=()=>ok?withdrawModal():closeModal();
+  const r=$('#wdsretry',b);if(r)r.onclick=()=>withdrawModal()};
+ run(step).then(r=>{sig=(r&&r.signature)||'';end(true,r&&r.pending?'Sent. Confirmation is taking longer than usual.':sig?`Confirmed · ${sig.slice(0,4)}…${sig.slice(-4)}`:'Sent to the address above.',r&&r.pending);if(REALW()){loadBalances();setTimeout(loadBalances,5000)}else render()})
+  .catch(e=>{const m=e&&e.name==='TxError'?e.message:friendlyError(e);if(!isUserCancel(e))reportTxError('withdraw',e,S.addr);end(false,isUserCancel(e)?'You cancelled it. Nothing was sent.':m)})}
 /* ---------- Private Withdraw (Privacy Cash shielded pool; logic in lib/privacy/privacycash.ts) ----------
  * Shield: the user's wallet deposits into a private balance only they can read.
  * Send privately: a zero-knowledge proof + Privacy Cash's relayer pays any address; the Callit wallet isn't in it.

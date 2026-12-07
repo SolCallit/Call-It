@@ -1570,3 +1570,27 @@ html.sb-on::-webkit-scrollbar,.sb-on::-webkit-scrollbar{width:9px;height:9px}
 /* Wallet value placeholder until the first balance arrives (no cached balance yet) */
 .pbval .pbsk{display:inline-block;width:150px;height:.8em;border-radius:10px;vertical-align:middle;background:linear-gradient(90deg,color-mix(in srgb,var(--text) 8%,transparent),color-mix(in srgb,var(--text) 18%,transparent),color-mix(in srgb,var(--text) 8%,transparent));background-size:200% 100%;animation:pbsk 1.2s linear infinite}
 @keyframes pbsk{from{background-position:200% 0}to{background-position:0 0}}
+
+/* ---------- Withdraw: sending screen (own page after Withdraw, Jupiter-style) ---------- */
+.wds{display:flex;flex-direction:column;align-items:center;text-align:center;padding:18px 4px 4px}
+.wds-orb{position:relative;width:92px;height:92px;display:grid;place-items:center;margin:4px 0 16px}
+.wds-tok{display:grid;place-items:center;transform:scale(1.9);transition:transform .35s ease,opacity .35s ease}
+.wds-ring{position:absolute;inset:0;border-radius:50%;border:3px solid rgba(124,156,255,.16);border-top-color:var(--accent,#7c9cff);animation:wdsSpin .9s linear infinite}
+.wds-ok,.wds-bad{position:absolute;inset:0;border-radius:50%;display:grid;place-items:center;color:#fff;opacity:0;transform:scale(.6);transition:opacity .3s ease,transform .35s cubic-bezier(.2,1.4,.4,1)}
+.wds-ok{background:linear-gradient(160deg,#2fd48a,#16a866);box-shadow:0 10px 30px rgba(31,200,120,.35)}
+.wds-bad{background:linear-gradient(160deg,#ff6b7a,#e0384b);box-shadow:0 10px 30px rgba(224,56,75,.3)}
+.wds.done .wds-ring,.wds.fail .wds-ring{animation:none;opacity:0}
+.wds.done .wds-tok,.wds.fail .wds-tok{transform:scale(.9);opacity:0}
+.wds.done .wds-ok,.wds.fail .wds-bad{opacity:1;transform:scale(1)}
+.wds-amt{font:800 clamp(30px,8vw,40px)/1.1 var(--body);letter-spacing:-.02em;color:var(--text)}
+.wds-amt span{color:var(--muted);font-weight:700}
+.wds-usd{color:var(--muted);margin-top:4px;font-weight:600}
+.wds-to{margin-top:10px;color:var(--muted)}
+.wds-to b{color:var(--text)}
+.wds-st{margin:18px 0 4px;min-height:20px;font-weight:600;color:var(--text)}
+.wds:not(.done):not(.fail) .wds-st{color:var(--muted)}
+.wds.fail .wds-st{color:#ff8a96}
+.wds-acts{display:flex;flex-direction:column;gap:10px;width:100%;margin-top:14px}
+.wds-acts:empty{display:none}
+@keyframes wdsSpin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.wds-ring{animation-duration:2.4s}}
