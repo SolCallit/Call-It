@@ -2939,26 +2939,26 @@ function withdrawModal(){if(!S.connected)return connectModal(()=>withdrawModal()
 /* Sending screen after Withdraw: its own page, not the home feed. Spinner -> Sent (or what went wrong),
  * then Done takes you back to a fresh Withdraw screen, like Jupiter. If the user closes it mid-send,
  * the result still lands as the usual toast. */
-function wdSending(x,run){const {k,a,to,desc}=x,sy=symOf(k),px=T[k]&&T[k].price;let sig='',fin=0;
+function wdSending(x,run){const {k,a,to,desc}=x,sy=symOf(k),px=T[k]&&T[k].price,back=x.back||withdrawModal,priv=!!x.priv;let sig='',fin=0;
  modal('Sending','',`<div class="wds" id="wds">
   <div class="wds-orb"><span class="wds-tok">${tokav(k)}</span><span class="wds-ring" aria-hidden="true"></span><span class="wds-ok" aria-hidden="true">${ic('check',22)}</span><span class="wds-bad" aria-hidden="true">${ic('x',22)}</span></div>
   <div class="wds-amt num">${esc(fmtAmt(a))} <span>${esc(sy)}</span></div>
   ${px?`<div class="wds-usd num">${fmtUsd(a*px)}</div>`:''}
-  <div class="wds-to">to <b class="num">${esc(short(to))}</b></div>
+  <div class="wds-to">${x.toLabel?esc(x.toLabel):`to <b class="num">${esc(short(to))}</b>`}${priv?` <span class="wds-pv">${ic('lock',12)} Private</span>`:''}</div>
   <div class="wds-st" id="wdsst" role="status" aria-live="polite">Preparing…</div>
   <div class="wds-acts" id="wdsacts"></div></div>`,()=>{});
  const box=()=>{const b=$('#wds');return b&&b.isConnected?b:null};
  const step=msg=>{const b=box();if(b)$('#wdsst',b).textContent=msg};
  const end=(ok,msg,pending)=>{fin=1;const b=box();
   if(!b){/* closed mid-send: fall back to the toast */const el=$('#txt');el.className='txt show '+(ok?'ok':'bad');el.innerHTML=`<span class="txi">${ic(ok?'check':'x',18)}</span><div class="grow"><b>${esc(desc)}</b><span class="hint">${esc(msg)}</span></div>${ok&&sig?`<a class="lnk" href="https://solscan.io/tx/${sig}" target="_blank" rel="noopener noreferrer">View</a>`:''}<button class="ib" id="txx" aria-label="Dismiss">${ic('x',16)}</button>`;$('#txx').onclick=()=>el.classList.remove('show');clearTimeout(el._h);el._h=setTimeout(()=>el.classList.remove('show'),9000);return}
-  b.classList.add(ok?'done':'fail');const h=b.closest('.modal')&&b.closest('.modal').querySelector('.mhead h2');if(h)h.textContent=ok?(pending?'Sent':'Withdrawal sent'):'Withdrawal failed';
+  b.classList.add(ok?'done':'fail');const h=b.closest('.modal')&&b.closest('.modal').querySelector('.mhead h2');if(h)h.textContent=ok?(x.okTitle||(pending?'Sent':'Withdrawal sent')):(x.failTitle||'Withdrawal failed');
   $('#wdsst',b).textContent=msg;
   $('#wdsacts',b).innerHTML=ok?`${sig?`<a class="btn block" href="https://solscan.io/tx/${sig}" target="_blank" rel="noopener noreferrer">View on Solscan</a>`:''}<button class="btn primary block" id="wdsdone">Done</button>`
    :`<button class="btn primary block" id="wdsretry">Try again</button><button class="btn block" id="wdsdone">Close</button>`;
-  const d=$('#wdsdone',b);if(d)d.onclick=()=>ok?withdrawModal():closeModal();
-  const r=$('#wdsretry',b);if(r)r.onclick=()=>withdrawModal()};
- run(step).then(r=>{sig=(r&&r.signature)||'';end(true,r&&r.pending?'Sent. Confirmation is taking longer than usual.':sig?`Confirmed · ${sig.slice(0,4)}…${sig.slice(-4)}`:'Sent to the address above.',r&&r.pending);if(REALW()){loadBalances();setTimeout(loadBalances,5000)}else render()})
-  .catch(e=>{const m=e&&e.name==='TxError'?e.message:friendlyError(e);if(!isUserCancel(e))reportTxError('withdraw',e,S.addr);end(false,isUserCancel(e)?'You cancelled it. Nothing was sent.':m)})}
+  const d=$('#wdsdone',b);if(d)d.onclick=()=>ok?back():closeModal();
+  const r=$('#wdsretry',b);if(r)r.onclick=()=>back()};
+ run(step).then(r=>{sig=(typeof r==='string'?r:r&&r.signature)||'';end(true,r&&r.pending?'Sent. Confirmation is taking longer than usual.':sig?`Confirmed · ${sig.slice(0,4)}…${sig.slice(-4)}`:'Sent to the address above.',r&&r.pending);if(REALW()){loadBalances();setTimeout(loadBalances,5000)}else render()})
+  .catch(e=>{const m=e&&e.name==='TxError'?e.message:friendlyError(e);if(!isUserCancel(e)){if(priv)import('@/lib/privacy/helius').then(m=>m.reportPrivateError(e,S.addr)).catch(()=>{});else reportTxError('withdraw',e,S.addr)}end(false,isUserCancel(e)?'You cancelled it. Nothing was sent.':m)})}
 /* ---------- Private Withdraw (Privacy Cash shielded pool; logic in lib/privacy/privacycash.ts) ----------
  * Shield: the user's wallet deposits into a private balance only they can read.
  * Send privately: a zero-knowledge proof + Privacy Cash's relayer pays any address; the Callit wallet isn't in it.
@@ -3023,10 +3023,10 @@ function pvLoad(m){pvMod().then(mod=>Promise.all([mod.walletBalances(S.addr),mod
    if(send){if(!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(to))return e.textContent='That isn’t a valid Solana address. Check it and try again.';
     if(to===S.addr)return e.textContent='That’s your own Callit wallet. Paste a different address.';
     if(a<t.min)return e.textContent=`Private sends start at ${t.min} ${t.sym}.`;}
-   closeModal();
    const log=sig=>logTx({k:'Added to private balance',kind:'withdraw',label:`${fmtAmt(a)} ${t.sym}`,signature:sig,in_mint:t.mint,in_amount:a,to_address:null,usd_value:null});
-   if(!send)return realTx(`Add ${fmtAmt(a)} ${t.sym} to private balance`,step=>mod.shield({owner:S.addr,sym:t.sym,amount:a},step).then(sig=>{log(sig);PV.mode='send';return sig}));
-   realTx(`Withdraw ${fmtAmt(a)} ${t.sym} privately`,step=>mod.shieldAndSend({owner:S.addr,sym:t.sym,amount:a,to},step).then(r=>{log(r.shieldTx);S.activity.unshift({k:'Sent privately',d:`${fmtAmt(a)} ${t.sym}`,t:'Just now'});return r.sendTx}))};
+   const PB={k:t.sym,a,priv:1,back:pwithdrawModal};
+   if(!send)return wdSending({...PB,desc:`Add ${fmtAmt(a)} ${t.sym} to private balance`,toLabel:'to your private balance',okTitle:'Added to private balance',failTitle:'Couldn’t add it'},step=>mod.shield({owner:S.addr,sym:t.sym,amount:a},step).then(sig=>{log(sig);PV.mode='send';return sig}));
+   wdSending({...PB,to,desc:`Withdraw ${fmtAmt(a)} ${t.sym} privately`,okTitle:'Sent privately'},step=>mod.shieldAndSend({owner:S.addr,sym:t.sym,amount:a,to},step).then(r=>{log(r.shieldTx);S.activity.unshift({k:'Sent privately',d:`${fmtAmt(a)} ${t.sym}`,t:'Just now'});return r.sendTx}))};
  }else{
   const feeLine=()=>{const t=T0(),a=parseFloat($('#pvv',m).value)||0,f=feeOf(t.sym,a);$('#pvfee',m).textContent=`Fee about ${fmtAmt(f)} ${t.sym} (${(fee.rate*100).toFixed(2)}% + ${fmtAmt(fee.rent[t.sym.toLowerCase()]||0)} ${t.sym}). Minimum ${t.min} ${t.sym}.${t.native?'':' Arrives as '+t.sym+'.'}`};feeLine();
   sel.onchange=feeLine;$('#pvv',m).oninput=feeLine;$('#pvmax',m).onclick=()=>{$('#pvv',m).value=pMax(sel.value);feeLine()};
@@ -3037,9 +3037,8 @@ function pvLoad(m){pvMod().then(mod=>Promise.all([mod.walletBalances(S.addr),mod
    if(!(a>0))return e.textContent='Enter an amount above zero.';
    if(a<t.min)return e.textContent=`Private sends start at ${t.min} ${t.sym}.`;
    if(a>pMax(t.sym)+1e-12)return e.textContent=`Your private balance is ${fmtAmt(pb(t.sym))} ${t.sym}.`;
-   closeModal();
    // Never store the destination: linking sender and receiver is exactly what this hides.
-   realTx(`Send ${fmtAmt(a)} ${t.sym} privately`,step=>mod.sendPrivately({owner:S.addr,sym:t.sym,amount:a,to},step).then(r=>{S.activity.unshift({k:'Sent privately',d:`${fmtAmt(a)} ${t.sym}`,t:'Just now'});PV.priv=null;if(r.partial)toast('Sent part of it. Your private balance didn’t cover the full amount plus fees.');return r.tx}))};
+   wdSending({k:t.sym,a,to,priv:1,back:pwithdrawModal,desc:`Send ${fmtAmt(a)} ${t.sym} privately`,okTitle:'Sent privately'},step=>mod.sendPrivately({owner:S.addr,sym:t.sym,amount:a,to},step).then(r=>{S.activity.unshift({k:'Sent privately',d:`${fmtAmt(a)} ${t.sym}`,t:'Just now'});PV.priv=null;if(r.partial)toast('Sent part of it. Your private balance didn’t cover the full amount plus fees.');return r.tx}))};
  }})).catch(err=>{if(!m.isConnected)return;$('#pvbody',m).innerHTML=`<div class="empty" style="padding:18px 8px"><b>Private withdraw is unavailable right now</b><p>${esc(isUserCancel(err)?'You cancelled the signature.':friendlyError(err))}</p><button class="btn block" data-act="pwithdraw">Try again</button></div>`})}
 /* Helius Rings rail: same two steps, SOL only, the user's wallet pays the send fee. */
 const HX={mode:null,priv:null};
@@ -3068,8 +3067,7 @@ function pvLoadH(m){hxMod().then(mod=>Promise.all([mod.walletSol(S.addr),mod.isU
   $('#hxgo',m).onclick=()=>{const a=parseFloat($('#hxv',m).value);
    if(!(a>0))return e.textContent='Enter an amount above zero.';
    if(a>wMax+1e-12)return e.textContent=`Keep ${hRes} SOL for fees. You can add up to ${fmtAmt(wMax)} SOL.`;
-   closeModal();
-   realTx(`Add ${fmtAmt(a)} SOL to private balance`,step=>mod.shield({owner:S.addr,amount:a},step).then(sig=>{logTx({k:'Added to private balance',kind:'withdraw',label:`${fmtAmt(a)} SOL`,signature:sig,in_mint:'So11111111111111111111111111111111111111112',in_amount:a,to_address:null,usd_value:null});HX.mode='send';HX.priv=null;return sig}))};
+   wdSending({k:'SOL',a,priv:1,back:pwithdrawModal,desc:`Add ${fmtAmt(a)} SOL to private balance`,toLabel:'to your private balance',okTitle:'Added to private balance',failTitle:'Couldn’t add it'},step=>mod.shield({owner:S.addr,amount:a},step).then(sig=>{logTx({k:'Added to private balance',kind:'withdraw',label:`${fmtAmt(a)} SOL`,signature:sig,in_mint:'So11111111111111111111111111111111111111112',in_amount:a,to_address:null,usd_value:null});HX.mode='send';HX.priv=null;return sig}))};
  }else{
   $('#hxmax',m).onclick=()=>{$('#hxv',m).value=pMax};
   $('#hxgo',m).onclick=()=>{const to=$('#hxa',m).value.trim(),a=parseFloat($('#hxv',m).value);
@@ -3080,9 +3078,8 @@ function pvLoadH(m){hxMod().then(mod=>Promise.all([mod.walletSol(S.addr),mod.isU
    if(!(a>0))return e.textContent='Enter an amount above zero.';
    if(a<mod.MIN_SOL)return e.textContent=`Private sends start at ${mod.MIN_SOL} SOL.`;
    if(a>pMax+1e-12)return e.textContent=`Your private balance is ${fmtAmt(pb)} SOL.`;
-   closeModal();
    // Never store the destination: linking sender and receiver is exactly what this hides.
-   realTx(`Send ${fmtAmt(a)} SOL privately`,step=>mod.sendPrivately({owner:S.addr,amount:a,to},step).then(r=>{S.activity.unshift({k:'Sent privately',d:`${fmtAmt(a)} SOL`,t:'Just now'});HX.priv=null;return r.tx}))};
+   wdSending({k:'SOL',a,to,priv:1,back:pwithdrawModal,desc:`Send ${fmtAmt(a)} SOL privately`,okTitle:'Sent privately'},step=>mod.sendPrivately({owner:S.addr,amount:a,to},step).then(r=>{S.activity.unshift({k:'Sent privately',d:`${fmtAmt(a)} SOL`,t:'Just now'});HX.priv=null;return r.tx}))};
  }})).catch(err=>{if(!m.isConnected)return;$('#pvbody',m).innerHTML=`${pvRail()}<div class="empty" style="padding:18px 8px"><b>Private withdraw is unavailable right now</b><p>${esc(isUserCancel(err)?'You cancelled the signature.':friendlyError(err))}</p><button class="btn block" data-act="pwithdraw">Try again</button></div>`;pvRailWire(m)})}
 
 function depositModal(back){if(!S.connected)return connectModal(()=>depositModal(back));const ok=isMintStr(S.addr);

@@ -1594,3 +1594,4 @@ html.sb-on::-webkit-scrollbar,.sb-on::-webkit-scrollbar{width:9px;height:9px}
 .wds-acts:empty{display:none}
 @keyframes wdsSpin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.wds-ring{animation-duration:2.4s}}
+.wds-pv{display:inline-flex;align-items:center;gap:4px;margin-left:6px;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700;color:#b9c8ff;background:rgba(124,156,255,.14)}
