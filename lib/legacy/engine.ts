@@ -88,6 +88,7 @@ const P={
  block:'<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
  trash:'<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
  market:'<path d="M5 20V11M12 20V5M19 20v-8"/>',
+ candle:'<path d="M7 3v18M17 3v18"/><rect x="5" y="7" width="4" height="8" rx="1"/><rect x="15" y="9" width="4" height="7" rx="1"/>',
  trenches:'<path d="M12 3c1 4 5 5.5 5 10a5 5 0 01-10 0c0-2.7 1.6-4 2-6 1 1.2 2 2 3 2 0-2.5-.8-4 0-6z"/>',
  swap:'<path d="M7 4v14M7 18l-3-3M7 18l3-3M17 20V6M17 6l-3 3M17 6l3 3"/>',
  stake:'<path d="M12 4l9 5-9 5-9-5 9-5zM3 14l9 5 9-5"/>',
@@ -1704,7 +1705,7 @@ setInterval(()=>{if(document.hidden)return;const [,r,p]=location.hash.split('/')
 function liveTick(t){const pr=$('#lprice'),cg=$('#lchg'),st=$('#lstats');if(!pr)return;const ch=((t.L||{}).chg||{}).h24;
  const dir=t._lp?Math.sign(t.price-t._lp):0;t._lp=t.price;if(LCHART&&LCHART.tick&&S.lsrc==='callit')LCHART.tick(t.price);
  flashSet(pr,S.lmode==='mc'?fmtSmall(mcap(t)):fmtSmall(t.price),dir);cg.className='num '+pcls(ch);cg.textContent=pctS(ch)+' 24h';st.innerHTML=liveStats(t);const lh=$('#lheat');if(lh)lh.innerHTML=heatCard(t);renderSwapsSoft()}
-function vToken(sym){const t=T[sym];if(!t)return isMintStr(sym)?(loadLiveToken(sym),vTokenLoading(sym)):vHome();if(t.live)return vLiveToken(t);const on=calls.filter(k=>k.t===sym),tr=S.watch.has(sym);
+function vToken(sym){try{if(sym&&(T[sym]||isMintStr(sym)))localStorage.setItem('callit.lastTok',sym)}catch(_){}const t=T[sym];if(!t)return isMintStr(sym)?(loadLiveToken(sym),vTokenLoading(sym)):vHome();if(t.live)return vLiveToken(t);const on=calls.filter(k=>k.t===sym),tr=S.watch.has(sym);
  const head=`<div class="pad" style="padding-bottom:0"><div style="display:flex;align-items:center;gap:12px">${tokav(t.key)}<div style="flex:1;min-width:0"><b class="h2">${esc(t.name)}</b> <span class="muted">$${t.sym}</span><div><span class="chain">${t.chain}</span> <button class="copyca" data-act="copy" data-v="${esc(t.ca)}">${short(t.ca)} ${ic('copy',13)}</button></div></div>
  <button class="btn sm ${tr?'primary':'ghost'}" data-act="track" data-t="${sym}">${ic('star',15,tr)} ${tr?'On watchlist':'Watchlist'}</button></div>`;
  if(t.prelaunch)return head+`<div class="card" style="margin-top:16px">Launches ${esc(t.prelaunch)}. Trading opens after launch.${t.chain!=='Solana'?` In-app trading for ${t.chain} tokens isn't available yet.`:''}</div></div><div id="feed" style="margin-top:12px;border-top:1px solid var(--line)">${on.map(post).join('')}</div>`;
@@ -2174,13 +2175,19 @@ function callerCard(){const top=ranked().slice(0,5);
   :`<p class="hint" style="margin:10px 0">No ranked callers yet. Make a call and take #1.</p><button class="btn primary block" data-act="newcall">Make a call</button>`}</div></div>`}
 /* ---------- Desktop Home board (pump.fun-style): the feed plus side-by-side panels.
    Each panel scrolls on its own and can be removed; removed panels come back from “Add panel”. ---------- */
-const BP={market:['Market','market','#/market'],calls:['Hot calls','promote','#/callerboard'],callers:['Callerboard','callerboard','#/callerboard'],news:['Latest news','news','#/news'],trending:['Trending','up','#/market'],spot:['Spot','wallet','#/market'],watch:['Watchlist','star','#/home']};
+const BP={market:['Market','market','#/market'],calls:['Hot calls','promote','#/callerboard'],callers:['Callerboard','callerboard','#/callerboard'],news:['Latest news','news','#/news'],trending:['Trending','up','#/market'],spot:['Spot','wallet','#/market'],watch:['Watchlist','star','#/home'],chart:['Chart','candle','#/market']};
 const BP_DEF=['market','calls','callers'];
 const bpGet=()=>{try{const v=JSON.parse(localStorage.getItem('callit.board')||'null');return Array.isArray(v)?v.filter(k=>BP[k]):BP_DEF.slice()}catch(_){return BP_DEF.slice()}};
 const bpSet=v=>{try{localStorage.setItem('callit.board',JSON.stringify(v))}catch(_){}};
 const boardOn=()=>currentRoute()==='home'&&matchMedia('(min-width:1100px)').matches;
+/* Chart panel: the last token chart you opened, kept between visits. */
+const SOLMINT='So11111111111111111111111111111111111111112';
+const lastTok=()=>{let k='';try{k=localStorage.getItem('callit.lastTok')||''}catch(_){}return k&&(T[k]||isMintStr(k))?k:SOLMINT};
+const bpChartSrc=()=>dexChartUrl(lastTok());
+const bpChartHead=()=>{const k=lastTok(),t=T[k];if(!t)return '';const c=chgOf(t,'24h');return `<a class="bpchtok" href="#/token/${esc(k)}" title="Open $${esc(t.sym)}"><b>$${esc(t.sym)}</b> <span class="num">${fmtUsd(mcap(t))}</span>${c!=null?` <span class="num ${c>=0?'up':'down'}">${fmtPct(c)}</span>`:''}</a>`};
 const bpEmpty=t=>`<p class="hint" style="margin:14px 4px">${t}</p>`;
 function bpBody(k){
+ if(k==='chart')return `<iframe class="bpchif" src="${bpChartSrc()}" title="Token chart" loading="lazy" allow="clipboard-write"></iframe>`;
  if(k==='market'){const m=['new','almost','grad'].includes(S.rmt)?S.rmt:'new',L={new:'New',almost:'Bonding',grad:'Migrated'};
   const rows=feedRows(m,defFil()),list=(rows||[]).filter(t=>t&&t.sym).slice(0,40);
   const sub=t=>m==='almost'?`<span class="rbond"><i style="width:${Math.round(bond(t))}%"></i></span>${Math.round(bond(t))}%`:m==='new'?`${ageS(t)||'new'} old`:`Migrated ${ageS(t)} ago`;
@@ -2225,14 +2232,22 @@ zoomApply();addEventListener('resize',zoomApply);
 const curZoom=()=>parseFloat(document.body.style.zoom)||1;
 let BPMENU=null;
 const bpMenu=k=>`<div class="bpmenu" role="menu" aria-label="Change panel">${Object.keys(BP).map(x=>`<button role="menuitemradio" aria-checked="${x===k}" class="${x===k?'on':''}" data-act="bppick" data-f="${k}" data-to="${x}">${ic(BP[x][1],15)}<span>${BP[x][0]}</span>${x===k?ic('check',14):''}</button>`).join('')}</div>`;
-function board(){const on=bpGet();
- return bpRz('feed','feed')+on.map(k=>{const [l,icn,href]=BP[k];return `<section class="bp" data-p="${k}" aria-label="${l}"${bpStyle(k)}><header class="bph"><button class="ib bpgrip" draggable="true" data-grip="${k}" aria-label="Drag to move ${l}" title="Drag to move">${ic('grip',16)}</button><span class="bpic">${ic(icn,17)}</span><button class="bpttl" data-act="bpmenu" data-f="${k}" aria-haspopup="menu" aria-expanded="${BPMENU===k}"><h3>${l}</h3>${ic('down',14)}</button>${BPMENU===k?bpMenu(k):''}<a class="lnk bpopen" href="${href}">Open</a><button class="ib bpdel" data-act="bpdel" data-f="${k}" aria-label="Remove ${l} panel" title="Remove panel">${ic('trash',16)}</button></header><div class="bpb" data-p="${k}">${bpBody(k)}${k===on[on.length-1]?railFoot():''}</div>${bpRz(k,l)}</section>`}).join('')
+function board(){const on=bpGet(),more=Object.keys(BP).some(k=>!on.includes(k)),addB=`<button class="ib bpadd" data-act="bpadd" aria-label="Add a page" title="Add a page">${ic('plus',17)}</button>`;
+ if(!on.length)return bpRz('feed','feed')+(more?`<div class="bpaddcol">${addB}<span>Add a page</span></div>`:'');
+ return bpRz('feed','feed')+on.map(k=>{const [l,icn,h0]=BP[k],href=k==='chart'?`#/token/${esc(lastTok())}`:h0,last=k===on[on.length-1];return `<section class="bp" data-p="${k}" aria-label="${l}"${k==='chart'?` data-src="${esc(bpChartSrc())}"`:''}${bpStyle(k)}><header class="bph"><button class="ib bpgrip" draggable="true" data-grip="${k}" aria-label="Drag to move ${l}" title="Drag to move">${ic('grip',16)}</button><span class="bpic">${ic(icn,17)}</span><button class="bpttl" data-act="bpmenu" data-f="${k}" aria-haspopup="menu" aria-expanded="${BPMENU===k}"><h3>${l}</h3>${ic('down',14)}</button>${BPMENU===k?bpMenu(k):''}${k==='chart'?bpChartHead():''}<a class="lnk bpopen" href="${href}">Open</a><button class="ib bpdel" data-act="bpdel" data-f="${k}" aria-label="Remove ${l} panel" title="Remove panel">${ic('trash',16)}</button>${last&&more?addB:''}</header><div class="bpb" data-p="${k}">${bpBody(k)}${last&&k!=='chart'?railFoot():''}</div>${bpRz(k,l)}</section>`}).join('')
 }
 function bpAddModal(){const off=Object.keys(BP).filter(k=>!bpGet().includes(k));if(!off.length)return;
  modal('Add a panel','Panels sit beside your feed and scroll on their own.',`<div class="bpopts">${off.map(k=>`<button class="bpopt" data-bp="${k}"><span class="bpic">${ic(BP[k][1],18)}</span><b>${BP[k][0]}</b><span class="hint">Add</span></button>`).join('')}</div>`,
-  m=>m.addEventListener('click',e=>{const o=e.target.closest('[data-bp]');if(!o)return;const v=bpGet();v.push(o.dataset.bp);bpSet(v);closeModal();drawRail()}))}
+  m=>m.addEventListener('click',e=>{const o=e.target.closest('[data-bp]');if(!o)return;const v=bpGet(),k=o.dataset.bp;if(k==='chart')v.unshift(k);else v.push(k);bpSet(v);closeModal();drawRail()}))}
 function drawRail(){const r=$('#rail');if(!r||document.body.classList.contains('bpdrag')||BPDRAG)return;const keep={};r.querySelectorAll('.bpb').forEach(b=>keep[b.dataset.p]=b.scrollTop);const sl=r.scrollLeft;
- document.body.classList.toggle('board',boardOn());bpApplyFeed();drawSides();const sf0=$('#sidefeed'),st0=sf0?sf0.scrollTop:0;r.innerHTML=rail();r.scrollLeft=sl;if(r.querySelector('.sidep [data-swapbox]'))renderSwaps();{const sf=$('#sidefeed');if(sf&&st0)sf.scrollTop=st0}r.querySelectorAll('.bpb').forEach(b=>{if(keep[b.dataset.p])b.scrollTop=keep[b.dataset.p]})}
+ document.body.classList.toggle('board',boardOn());bpApplyFeed();drawSides();const sf0=$('#sidefeed'),st0=sf0?sf0.scrollTop:0;bpPatch(r,rail());r.scrollLeft=sl;if(r.querySelector('.sidep [data-swapbox]'))renderSwaps();{const sf=$('#sidefeed');if(sf&&st0)sf.scrollTop=st0}r.querySelectorAll('.bpb').forEach(b=>{if(keep[b.dataset.p])b.scrollTop=keep[b.dataset.p]})}
+/* Re-renders keep the chart panel's iframe in place (moving or rebuilding an iframe reloads the chart). */
+function bpPatch(r,html){const old=r.querySelector('.bp[data-p="chart"]');if(!old){r.innerHTML=html;return}
+ const t=document.createElement('template');t.innerHTML=html;const nw=t.content.querySelector('.bp[data-p="chart"]');
+ if(!nw||nw.dataset.src!==old.dataset.src){r.innerHTML=html;return}
+ const kids=[...t.content.childNodes],i=kids.indexOf(nw);if(i<0){r.innerHTML=html;return}
+ [...r.childNodes].forEach(n=>{if(n!==old)n.remove()});kids.slice(0,i).forEach(n=>r.insertBefore(n,old));kids.slice(i+1).forEach(n=>r.appendChild(n));
+ const oh=old.querySelector('.bph'),nh=nw.querySelector('.bph');if(oh&&nh)old.replaceChild(nh,oh);old.setAttribute('style',nw.getAttribute('style')||'')}
 /* Resize: drag a divider; double-click resets that column. Arrow keys work too. */
 document.addEventListener('pointerdown',e=>{const h=e.target.closest&&e.target.closest('.bprz');if(!h)return;e.preventDefault();
  const k=h.dataset.rz,col=k==='feed'?$('#view'):h.closest('.bp');if(!col)return;const x0=e.clientX,w0=col.getBoundingClientRect().width/curZoom(),z=curZoom();
@@ -4664,7 +4679,8 @@ document.addEventListener('click',e=>{
   exportkey:()=>exportKeyModal(),
   bubpick:()=>{const i=+b.dataset.i;BUBX.sel=BUBX.sel===i?-1:i;const w=$('#bubwrap');if(w&&BUBT)w.innerHTML=bubbles(BUBT)},bubpool:()=>{BUBX.pool=!BUBX.pool;BUBX.sel=-1;const w=$('#bubwrap');if(w&&BUBT)w.innerHTML=bubbles(BUBT)},
   setzoom:()=>{try{localStorage.setItem('callit.zoom',b.dataset.f)}catch(_){}zoomApply();closeModal();currentRoute()==='settings'?render():settingsModal()},
-  bpdel:()=>{const k=b.dataset.f;bpSet(bpGet().filter(x=>x!==k));BPMENU=null;drawRail();toast(`${BP[k][0]} removed. Bring panels back in Settings`)},
+  bpadd:()=>bpAddModal(),
+  bpdel:()=>{const k=b.dataset.f;bpSet(bpGet().filter(x=>x!==k));BPMENU=null;drawRail();toast(`${BP[k][0]} removed. Add it back with the + button`)},
   bpmenu:()=>{BPMENU=BPMENU===b.dataset.f?null:b.dataset.f;drawRail()},
   csort:()=>{S.csort=b.dataset.f;render()},
   spmenu:()=>{SPMENU=SPMENU===b.dataset.f?null:b.dataset.f;drawRail()},
