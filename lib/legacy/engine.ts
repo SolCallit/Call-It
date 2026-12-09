@@ -915,6 +915,7 @@ function vHome(){let list=calls.filter(k=>visible(k)&&(S.cat==='all'||catOf(k)==
  if(S.tab==='watchlist')return homeTabs()+vWatch();
  return `${homeTabs()}
  <div class="newpill" id="newpill">${S.queued.length&&S.tab==='foryou'?newPill():''}</div>
+ ${S.tab==='foryou'&&(S.cat==='meme'||S.cat==='all')?callStories():''}
  ${S.tab==='foryou'&&(S.cat==='meme'||S.cat==='all')?topTrades():''}
  ${S.tab==='foryou'?fbStrip()+pinnedPost():''}
  <div id="feed">${(S.tab==='foryou'?withAds(list):list.map(post).join(''))||empty}</div>`}
@@ -1981,8 +1982,8 @@ function adAlloc(a){return `<div class="adal"><div class="adal-top"><span class=
  <b class="adal-amt num">${adTok(a.tokens)} <i>CALL</i></b><span class="adal-usd">Your $CALL allocation</span>
  <span class="adal-open">${ic('clock',14)} Claim opens ${adDate(a.opensAt)}</span></div>`}
 function adResult(){const c=AD.chk;if(c.err)return `<p class="aderr">${esc(c.err)}</p>`;const r=c.res;if(!r)return '';
- if(!r.ready)return `<div class="adnote">${ic('clock',16)}<span>Allocations land when the snapshot is published at launch, <b>Sun 29 Nov</b>. Check back then.</span></div>`;
- if(!r.allocations.length)return `<div class="adnote">${ic('x',16)}<span>No allocation for this wallet. Callit users can still qualify for the 15% pool: activity counts until <b>${adDate((AD.rules||{}).callitCutoff||'2026-12-10T22:59:00Z')}</b>.</span></div>`;
+ if(!r.ready)return `<div class="adnote">${ic('clock',16)}<span>Allocations are published after $CALL starts trading. Check back then.</span></div>`;
+ if(!r.allocations.length)return `<div class="adnote">${ic('x',16)}<span>No allocation for this wallet yet. Callers can still earn into the 20% Season 0 pool: every call before the snapshot counts.</span></div>`;
  return `<div class="adres">${r.allocations.map(adAlloc).join('')}${r.allocations.length>1?`<div class="adtot">Total <b class="num">${adTok(r.total)} CALL</b></div>`:''}</div>`}
 function adSteps(){const m=AD.me;if(!S.connected)return `<section class="adcard"><h3>Claim inside Callit</h3><p class="muted">Sign in to see your allocation and unlock your claim.</p><button class="btn primary" data-act="signin">Sign in</button></section>`;
  if(!m)return `<section class="adcard"><h3>Your claim</h3><p class="muted">Loading…</p></section>`;
@@ -2000,16 +2001,30 @@ function adSteps(){const m=AD.me;if(!S.connected)return `<section class="adcard"
   </div>
   <button class="btn primary adclaim" data-act="adclaim"${st.unlock&&open&&!st.claimed?'':' disabled'}>${st.claimed?ic('check',16)+' Claimed':open?'Claim '+adTok(m.allocations.filter(a=>a.open).reduce((s,a)=>s+a.tokens,0))+' CALL':'Claim opens '+adDate(first.opensAt)}</button>
   <p class="adfine">Claiming needs a little SOL for network fees (about 0.01 SOL). Keep some in your Callit wallet.</p></section>`}
+const AD_DOC='https://claude.ai/artifact/KduUi5BLJrtYdDcagFNN2k';
+const AD_SPLIT=[{pct:20,label:'Season 0 top callers',sub:'Ranked by the Callerboard at the Season 0 snapshot. Every call before the snapshot counts.',list:[]},
+ {pct:10,label:'Social trading app users',sub:'Top users of social trading apps and terminals.',list:['FOMO','pump.fun','GMGN','Trojan']},
+ {pct:10,label:'Solana token communities',sub:'Holders of Solana token communities.',list:['$JUP','Meteora','$RAY','$STONKS']}];
+function adSplit(){return `<section class="adcard"><h3>How the 40% is split</h3><p class="muted">Per-community and per-wallet amounts are published after $CALL starts trading.</p>
+ <div class="adsplit">${AD_SPLIT.map(g=>`<div class="adsg"><div class="adsg-h"><b class="num">${g.pct}%</b><span>${adTok(SUPPLY_CALL*g.pct/100)} CALL</span></div><b class="adsg-l">${esc(g.label)}</b><p class="muted">${esc(g.sub)}</p>${g.list.length?`<div class="adchips">${g.list.map(x=>`<span class="adchip">${esc(x)}</span>`).join('')}<span class="adchip more">More being added</span></div>`:''}</div>`).join('')}</div>
+ <p class="adfine">Exchange, LP and team wallets are excluded. Wallets funded from one source count as one.</p></section>`}
+const SUPPLY_CALL=1_000_000_000;
+const CLAIM_AT=process.env.NEXT_PUBLIC_CLAIM_OPENS||'';
+let ADTOKBUSY=0;
+function adWorth(){const m=process.env.NEXT_PUBLIC_CALL_MINT||'';if(!m)return null;const t=T[m];
+ if(!t){if(!ADTOKBUSY&&isMintStr(m)){ADTOKBUSY=1;fetchToken(m).then(x=>{if(x){regLive(x);if(currentRoute()==='airdrop')render()}}).catch(()=>{}).finally(()=>{setTimeout(()=>{ADTOKBUSY=0},3e4)})}return null}
+ const mc=mcap(t);return mc>0?mc*0.4:null}
 function adTiers(){const r=AD.rules;if(!r)return '';return `<section class="adcard"><h3>Who gets what</h3><p class="muted">Ranked from the top. The higher your rank, the bigger your allocation.</p>
  ${r.pools.map(p=>`<div class="adpool"><div class="adpool-h"><b>${esc(p.label)}</b><span>${p.pct}% · ${adTok(p.wallets)} wallets</span></div>
  <div class="adtiers">${p.tiers.map((t,i)=>`<div class="adtr"><span class="adtier t${i+1}">Tier ${i+1}</span><span class="grow">${esc(t.ranks)}</span><b class="num">${adTok(t.tokens)} <span class="adusd">CALL</span></b></div>`).join('')}</div></div>`).join('')}
  <p class="adfine">Communities: ${r.communities.map(esc).join(' · ')}. Top 200 holders each, held 7+ days before the snapshot. Exchange, LP and team wallets excluded.</p></section>`}
-function vAirdrop(){adLoad();const r=AD.rules,c=AD.chk;
+function vAirdrop(){adLoad();const r=AD.rules,c=AD.chk,w=adWorth(),open=CLAIM_AT&&Date.parse(CLAIM_AT)>Date.now();
  return `<section class="ptshero adhero"><div class="ptsglow" aria-hidden="true"></div><span class="ptskick">${ic('airdrop',14)} $CALL airdrop</span>
-  <h2>40% of $CALL goes to the trenches.</h2><p>The token launches and trades first. Claims open after. Checking now secures your spot.</p>
-  <div class="ptsstat"><div><b class="num">4,000</b><span>Wallets</span></div><div><b class="num">${r?adDate(r.opens.community):'Fri 4 Dec'}</b><span>Community claim</span></div><div><b class="num">${r?adDate(r.opens.callit):'Fri 11 Dec'}</b><span>Callit users claim</span></div></div></section>
+  <h2>40% of $CALL goes to the community.</h2><p>No VC, no team allocation, no presale. $CALL launches and trades first. Claims open after.</p>
+  <div class="ptsstat"><div><b class="num">${w!=null?fmtUsd(w):'Live at launch'}</b><span>Airdrop worth now</span></div><div><b class="num">400,000,000</b><span>CALL · 40% of supply</span></div><div><b class="num">${open?adDate(CLAIM_AT)+' · '+new Date(CLAIM_AT).toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'}):'Announced at launch'}</b><span>${open?'Claims open in '+adLeft(CLAIM_AT):'Claims open'}</span></div></div></section>
+ <section class="adcard addist"><h3>Supply distribution</h3><img src="/airdrop/supply.webp" alt="$CALL supply distribution: 20% Season 0 top callers, 10% social trading app users, 10% Solana token communities, 60% public float" loading="lazy" width="1600" height="900"><div class="adlinks"><a class="btn sm primary" href="${AD_DOC}" target="_blank" rel="noopener">${ic('docs',15)} Product &amp; tokenomics doc</a><a class="btn sm ghost" href="#/docs">Callit docs</a></div></section>
  <section class="adcard adcheck"><h3>Check a wallet</h3><div class="adlink"><input id="adw" class="input" placeholder="Solana wallet address" value="${esc(c.w||(S.connected&&S.addr)||'')}" aria-label="Solana wallet address" autocomplete="off" spellcheck="false"><button class="btn primary" data-act="adcheck"${c.busy?' disabled':''}>${c.busy?'Checking…':'Check'}</button></div>${adResult()}</section>
- ${adSteps()}${adTiers()}
+ ${adSteps()}${adSplit()}
  <section class="adcard"><h3>Fair-play rules</h3><ul class="adrules"><li>One claim per X account and per wallet.</li><li>Wallets funded from one source count as one.</li><li>Claims unlock in steps after launch, never before trading starts.</li><li>We’ll never DM you first. The only contract address is the one @callitdotbuzz posts.</li></ul></section>`}
 /* Tester feedback: a short form anyone can fill in (also opens from callit.buzz/#/feedback). Saved with the
  * reports, so it shows under Admin › Reports marked "Tester feedback". Only the first box is required. */
@@ -3412,6 +3427,10 @@ function topTradeList(){const who=ranked().map(c=>c.h),toks=Object.values(T).fil
 function topTradeCards(){const list=topTradeList(),key=x=>x.h+'|'+x.t.key,out=list.map((x,i)=>`<a class="scard" href="#/token/${x.t.key}"><div class="sctop">${avatar(x.h)}<b>${esc(x.h)}</b>${rankMove('stt',key(x),i)}${medal(i)}</div>
  <div class="scbody">${tokav(x.t.key)}<div class="grow"><b class="num up">+${fmtUsd(x.pnl)}</b><span class="num">$${esc(x.t.sym)} · <em class="up">${x.x.toFixed(1)}x</em></span></div></div></a>`);
  out.ord=list.map(key).join();RANKS.stt={};list.forEach((x,i)=>RANKS.stt[key(x)]=i);return out}
+/* Top calls as animated story circles: the token in a spinning ring, the caller's face on it, how far it ran since the call. */
+function callStories(){const seen=new Set(),l=calls.filter(k=>visible(k)&&k.t&&!k.sponsored&&(!k.at||Date.now()-k.at<WEEK)&&nums(k)).map(k=>({k,n:nums(k)})).sort((a,b)=>b.n.p-a.n.p).filter(x=>!seen.has(x.k.t)&&!!seen.add(x.k.t)).slice(0,14);
+ if(!l.length)return '';
+ return `<div class="cstories" role="list" aria-label="Top calls this week">${l.map(({k,n},i)=>`<a class="cst ${n.up?'up':'down'}" role="listitem" href="#/post/${k.id}" style="--d:${(i*0.06).toFixed(2)}s" title="@${esc(k.c)} called $${esc(symOf(k.t))}"><span class="cstring"><span class="cstin">${tokav(k.t)}</span><span class="cstav">${avatar(k.c)}</span></span><b class="num">${fmtPct(n.p)}</b><span class="cstsym">$${esc(symOf(k.t))}</span></a>`).join('')}</div>`}
 function topTrades(){loadTopTrades();const c=topTradeCards();return c.length?strip('stt','Top 10 traders this week','Largest realized wins in the trenches. Live ranks.',c,1):''}
 /* Re-rank both strips every 15s while they're on screen. */
 setInterval(()=>{if(document.hidden)return;if(document.getElementById('stc'))refreshStrip('stc',topCallCards());if(document.getElementById('stt')){loadTopTrades();refreshStrip('stt',topTradeCards())}},15000);

@@ -1721,3 +1721,57 @@ i.spin,span.spin{display:inline-block;flex:none;vertical-align:-3px}
 /* compose button: never drifts to the middle when the chat dock is minimised */
 body:has(.chdock.min) .fab{right:28px;bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 @media (min-width:1100px){body.board .rail>.bp[data-p="chart"]>.bpb{overflow-y:auto}}
+
+/* Dec 9 (3) */
+body{--pg:color-mix(in srgb,var(--text) 5%,var(--bg))}
+@media (min-width:1100px){
+  /* board cards run past the bottom edge, like the feed */
+  body.board .rail{height:calc(100vh / var(--z,1) - var(--hdr) + 24px)}
+  /* feed alone: wide and centred, add-a-page card at the far end */
+  body.board.bp0 .cols{grid-template-columns:minmax(0,1fr) minmax(0,1120px) minmax(150px,1fr)}
+  /* every other page sits in a card too */
+  body:not(.board) .cols{background:var(--pg);gap:10px;padding:10px 10px 0}
+  body:not(.board) #view{background:var(--bg);border:1px solid var(--line);border-bottom:0;border-radius:18px 18px 0 0;overflow:clip;min-height:calc(100vh / var(--z,1) - var(--hdr) - 10px)}
+}
+/* + buttons: perfect circles, + dead centre */
+.bph .bpadd,.bpaddcol .bpadd{display:grid!important;place-items:center;padding:0!important;line-height:0;aspect-ratio:1}
+.bph .bpadd svg,.bpaddcol .bpadd svg{display:block;margin:0}
+.bpaddcol{align-items:center}
+.bpaddcol .bpadd{width:48px!important;height:48px!important;flex:none;align-self:center}
+/* Airdrop page */
+.addist img{display:block;width:100%;height:auto;border-radius:16px;margin:10px 0 12px;border:1px solid var(--line)}
+.adlinks{display:flex;gap:8px;flex-wrap:wrap}
+.adsplit{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:12px 0}
+.adsg{padding:14px;border-radius:16px;border:1px solid var(--line);background:var(--bg)}
+.adsg-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.adsg-h b{font:800 26px/1 var(--display);color:var(--hi)}
+.adsg-h span{font-size:12px;color:var(--muted)}
+.adsg-l{display:block;margin:8px 0 2px}
+.adsg p{margin:0;font-size:13px}
+.adchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.adchip{font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;background:color-mix(in srgb,var(--hi) 12%,transparent);color:var(--text)}
+.adchip.more{background:transparent;border:1px dashed var(--line);color:var(--muted);font-weight:500}
+/* Top-call story circles */
+.cstories{display:flex;gap:14px;overflow-x:auto;padding:12px 16px 6px;scrollbar-width:none}
+.cstories::-webkit-scrollbar{display:none}
+.cst{flex:none;width:74px;display:flex;flex-direction:column;align-items:center;gap:3px;text-decoration:none;color:var(--text);animation:cstin .5s cubic-bezier(.2,1.4,.4,1) var(--d,0s) both}
+.cstring{position:relative;width:66px;height:66px;border-radius:50%;display:grid;place-items:center;isolation:isolate}
+.cstring::before{content:"";position:absolute;inset:0;border-radius:50%;z-index:-1;background:conic-gradient(from 0deg,#3ddc97,#4da8ff,#a78bfa,#f5b301,#3ddc97);animation:cstspin 3.2s linear infinite}
+.cst.down .cstring::before{background:conic-gradient(from 0deg,#ff6b8a,#f59e0b,#ff6b8a,#fb7185,#ff6b8a)}
+.cstin{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;background:var(--bg);overflow:hidden}
+.cstin .tokav,.cstin img{width:52px!important;height:52px!important;border-radius:50%}
+.cstav{position:absolute;right:-4px;bottom:-4px;border-radius:50%;box-shadow:0 0 0 2px var(--bg)}
+.cstav .av{width:24px!important;height:24px!important;font-size:9px}
+.cst b{font-size:12.5px;margin-top:2px}
+.cst.up b{color:var(--up)}.cst.down b{color:var(--down)}
+.cstsym{font-size:11px;color:var(--muted);max-width:72px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cst:hover .cstring{transform:translateY(-2px);transition:transform .15s}
+@keyframes cstspin{to{transform:rotate(360deg)}}
+@keyframes cstin{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.cstring::before,.cst{animation:none}}
+@media (min-width:1100px){
+  body:not(.board) .cols{min-height:calc(100vh / var(--z,1) - var(--hdr))}
+  body:not(.board) #view{min-height:calc(100vh / var(--z,1) - var(--hdr))}
+  body.sides .sidel>.sidep,body.sides .rail>.sidep{background:var(--bg);border:1px solid var(--line);border-bottom:0;border-radius:18px 18px 0 0;overflow:clip}
+  body.sides .sidel,body.sides .rail{background:transparent}
+}
