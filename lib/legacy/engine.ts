@@ -1876,6 +1876,14 @@ function pboard(rows,tot){const d24=rows.reduce((a,[k,amt])=>{const t=T[k],v=usd
  :`<p class="pbempty muted">Deposit SOL or USDC to start. Your holdings show up here live.</p>`}
  <div class="pbytd">${ytdCard()}</div>
  <button class="copyca pbaddr" data-act="copy" data-v="${S.addr}">${ic('wallet',13)} ${short(S.addr)} ${ic('copy',13)}</button></div>`}
+/* Under the wallet buttons: the last few moves, or a 3-step start when there's nothing yet. */
+function wRecent(){chainHist();const l=(S.activity||[]).slice(0,4);
+ const icn=k=>/Receiv|Deposit/i.test(k)?'down':/Withdr|Sent|Send/i.test(k)?'send':/Swap|Bought|Sold/i.test(k)?'swap':/Earn|Paid|Payout/i.test(k)?'crown':'clock';
+ if(!l.length)return `<section class="wrecent wstart"><div class="wrhead"><b>Get started</b></div><div class="wsteps">
+  <button class="wstep" data-act="deposit"><span class="wsn">1</span><span class="grow"><b>Deposit</b><small>SOL or USDC</small></span>${ic('down',16)}</button>
+  <button class="wstep" data-act="newcall"><span class="wsn">2</span><span class="grow"><b>Make a call</b><small>Token + target</small></span>${ic('send',16)}</button>
+  <button class="wstep" data-act="wcard" data-f="earn"><span class="wsn">3</span><span class="grow"><b>Get paid</b><small>SOL when it hits</small></span>${ic('crown',16)}</button></div></section>`;
+ return `<section class="wrecent"><div class="wrhead"><b>Recent activity</b><button class="lnk" data-act="wcard" data-f="hist">See all</button></div>${l.map(a=>`<div class="wrrow"><span class="wric">${ic(icn(a.k),16)}</span><span class="grow"><b>${esc(a.k)}</b><small>${esc(a.t)}</small></span><span class="num wrd">${esc(a.d)}</span>${a.sig?`<a class="wrv" href="https://solscan.io/tx/${a.sig}" target="_blank" rel="noopener noreferrer" aria-label="View on Solscan">${ic('up',14)}</a>`:''}</div>`).join('')}</section>`}
 function vWallet(){if(!S.connected)return `<div class="empty"><b class="h2">No wallet connected</b><p>Sign in with email, Google or X and we create a wallet for you. Or connect Phantom, Solflare or Backpack. You always hold your own keys.</p><button class="btn primary" data-act="connect">Connect wallet</button></div>`;
  const rows=Object.entries(S.bal).filter(([k,a])=>a>0&&T[k]).sort((x,y)=>(usd(y[0],y[1])||0)-(usd(x[0],x[1])||0)),tot=rows.reduce((s,[k,a])=>s+(usd(k,a)||0),0);
  const wc=['pf','assets','hist','earn'].includes(S.wcard)?S.wcard:'pf';
@@ -1886,7 +1894,7 @@ function vWallet(){if(!S.connected)return `<div class="empty"><b class="h2">No w
   body=`<div class="wcbody">${card.replace(/^(\s*<(?:section|div) class="(?:earn|keyscard)[^"]*"[^>]*>)/,(m)=>m+wfx('earn'))}</div>`}
  else if(wc==='assets')body=`${acts}${vAssets(rows)}<div id="walords">${ordersList()}</div>`;
  else if(wc==='hist')body=hist;
- else body=`<div class="wcbody">${pboard(rows,tot)}</div>${acts}`;
+ else body=`<div class="wcbody">${pboard(rows,tot)}</div>${acts}${wRecent()}`;
  return `<div class="pad wpage"><div class="wbg" aria-hidden="true">${walletArt(artSeed(),4,'art wbgart')}</div><div class="wcsw wtabs">${vseg('wcard',[['pf','Portfolio','wallet'],['assets','Assets','list'],['hist','History','clock'],['earn','Earnings','crown']],wc,'Wallet sections')}</div><div class="wtabbody${Date.now()-(S.wtabAt||0)<350?' anim':''}">${body}</div></div>`}
 
 /* ---------- caller earnings + Claim ----------
@@ -2981,7 +2989,7 @@ const PV={mode:null,then:'keep',priv:null,rail:null};
 function pwithdrawModal(){if(!S.connected)return connectModal(()=>pwithdrawModal());if(!pvOn()&&!hxOn())return withdrawModal();
  if(!REALW())return toast('Sign in with your wallet to withdraw privately.');
  modal('Withdraw privately','Step 1: add funds to your private balance. Step 2: send from it to any address.',
- `${pvSeg(1)}<div id="pvbody"><div class="empty" style="padding:22px 8px"><i class="spin"></i><p>Loading…</p></div></div>`,m=>pvAny(m))}
+ `${pvSeg(1)}<div id="pvbody"><div class="ldwrap" role="status"><span class="ldr" aria-hidden="true"></span><p>Loading your private balance…</p></div></div>`,m=>pvAny(m))}
 function pvLoad(m){pvMod().then(mod=>Promise.all([mod.walletBalances(S.addr),mod.feeInfo(),mod.isUnlocked(S.addr)?mod.privateBalances(S.addr).catch(()=>null):Promise.resolve(PV.priv),mod.callitFee()]).then(([wb,fee,priv,cf])=>{if(!m.isConnected)return;
  PV.priv=priv;const toks=PRIVATE_TOKENS;const pb=sym=>priv&&priv[sym]?priv[sym].ui:0;const anyPriv=toks.some(t=>pb(t.sym)>0);
  if(!PV.mode)PV.mode=anyPriv?'send':'shield';

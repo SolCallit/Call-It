@@ -1595,3 +1595,52 @@ html.sb-on::-webkit-scrollbar,.sb-on::-webkit-scrollbar{width:9px;height:9px}
 @keyframes wdsSpin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.wds-ring{animation-duration:2.4s}}
 .wds-pv{display:inline-flex;align-items:center;gap:4px;margin-left:6px;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700;color:#b9c8ff;background:rgba(124,156,255,.14)}
+
+/* ---------- Dec 9: loaders actually spin ---------- */
+/* An inline <i> ignores transform, so the old spinner sat frozen as a "(" and read as a hang. */
+i.spin,span.spin{display:inline-block;flex:none;vertical-align:-3px}
+.empty > i.spin{display:block;margin:0 auto 10px;width:30px;height:30px;border-width:3px}
+.ldwrap{display:flex;flex-direction:column;align-items:center;gap:14px;padding:28px 8px 22px;color:var(--muted);text-align:center}
+.ldwrap p{margin:0;font-weight:600}
+.ldr{position:relative;width:44px;height:44px;border-radius:50%;
+ background:conic-gradient(from 0deg,transparent 0 12%,color-mix(in srgb,var(--hi) 30%,transparent) 30%,var(--hi) 88%,transparent 88%);
+ -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));
+ animation:ldrspin .85s linear infinite}
+.ldr::after{content:'';position:absolute;top:0;left:50%;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--hi);box-shadow:0 0 10px var(--hi)}
+@keyframes ldrspin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.ldr{animation-duration:2.4s}}
+
+/* ---------- Dec 9: portfolio card stays a dark card in light mode (the clip was washed out to grey) ---------- */
+:root:not([data-theme="dark"]) .pboard:has(> .wfx),:root:not([data-theme="dark"]) .earn:has(> .wfx),:root:not([data-theme="dark"]) .keyscard:has(> .wfx){
+ --bg:#0B1B27;--bg2:#10263A;--hover:#16314A;--line:#1E3A54;--text:#FFFFFF;--muted:#8FA6BA;--up:#3DDC97;--down:#FF6B8A;
+ background:#07111c!important;color:#fff;border-color:color-mix(in srgb,#4da8ff 34%,transparent);box-shadow:0 0 0 1px rgba(77,168,255,.08),0 18px 40px -22px rgba(77,168,255,.45)}
+:root:not([data-theme="dark"]) .pboard > .wfx,:root:not([data-theme="dark"]) .earn > .wfx,:root:not([data-theme="dark"]) .keyscard > .wfx{opacity:1!important}
+:root:not([data-theme="dark"]) .pboard > .wfx:not(.wvid)::after,:root:not([data-theme="dark"]) .earn > .wfx::after,:root:not([data-theme="dark"]) .keyscard > .wfx::after{background:linear-gradient(105deg,rgba(7,17,28,.9) 0%,rgba(7,17,28,.62) 50%,rgba(7,17,28,.25) 100%)!important}
+:root:not([data-theme="dark"]) .pboard > .wvid::after{background:linear-gradient(100deg,rgba(7,17,28,.92) 0%,rgba(7,17,28,.7) 38%,rgba(7,17,28,.15) 75%,transparent 100%)!important}
+:root:not([data-theme="dark"]) .pboard .pbytd .ytd{background:rgba(7,17,28,.55)!important;border-color:var(--line)!important}
+:root:not([data-theme="dark"]) .pboard .pblab{color:#8fb6db}
+:root:not([data-theme="dark"]) .pboard .pbval{text-shadow:0 0 26px rgba(77,168,255,.35)}
+
+/* ---------- Dec 9: under the wallet buttons — recent activity / get started ---------- */
+.wrecent{margin-top:16px;padding:14px 14px 8px;border-radius:20px;background:var(--bg2);border:1px solid var(--line)}
+.wrhead{display:flex;align-items:center;justify-content:space-between;margin:0 2px 8px}
+.wrhead b{font-size:14px}
+.wrhead .lnk{font-weight:700;font-size:13px;padding:0}
+.wrrow{display:flex;align-items:center;gap:12px;padding:10px 2px;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+.wrhead + .wrrow{border-top:0}
+.wric{width:34px;height:34px;flex:none;border-radius:50%;display:grid;place-items:center;color:var(--hi);background:color-mix(in srgb,var(--hi) 12%,transparent)}
+.wrrow .grow{min-width:0;display:flex;flex-direction:column}
+.wrrow .grow b{font-size:14px}
+.wrrow small{color:var(--muted);font-size:12px}
+.wrd{font-weight:700;font-size:13px;text-align:right;max-width:46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wrv{color:var(--muted);display:grid;place-items:center;width:26px;height:26px;border-radius:50%;transform:rotate(45deg)}
+.wrv:hover{color:var(--hi);background:color-mix(in srgb,var(--hi) 10%,transparent)}
+.wsteps{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding-bottom:6px}
+.wstep{display:flex;align-items:center;gap:10px;text-align:left;padding:12px;border-radius:16px;background:var(--bg);border:1px solid var(--line);color:var(--text);cursor:pointer;transition:transform .15s,border-color .15s,box-shadow .15s}
+.wstep:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--hi) 45%,var(--line));box-shadow:0 10px 22px -14px color-mix(in srgb,var(--hi) 60%,transparent)}
+.wstep:active{transform:translateY(1px)}
+.wstep .grow{min-width:0;display:flex;flex-direction:column}
+.wstep b{font-size:14px}.wstep small{color:var(--muted);font-size:12px;line-height:1.3}
+.wstep > svg{color:var(--muted);flex:none}
+.wsn{width:26px;height:26px;flex:none;border-radius:50%;display:grid;place-items:center;font:800 12px/1 var(--body);color:var(--on-accent,#fff);background:var(--hi)}
+@media (max-width:640px){.wsteps{grid-template-columns:1fr}}
