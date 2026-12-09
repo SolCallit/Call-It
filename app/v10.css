@@ -1668,3 +1668,30 @@ i.spin,span.spin{display:inline-block;flex:none;vertical-align:-3px}
 .bph .bpadd:active{transform:translateY(1px);box-shadow:0 1px 0 color-mix(in srgb,#000 25%,transparent)}
 .bpaddcol{flex:0 0 120px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:8px;padding-top:18px;font-size:12px;color:var(--muted)}
 .bpaddcol .bpadd{display:inline-grid;place-items:center;border-radius:999px;background:var(--accent)!important;color:var(--on-accent)!important;width:40px;height:40px}
+
+/* Home board as X-style split screen: each page is its own card with a gap, remove button in a notch at the corner */
+@media (min-width:1100px){
+  body.board{--pg:color-mix(in srgb,var(--text) 5%,var(--bg))}
+  body.board .cols{background:var(--pg);gap:10px;padding:10px 0 0 10px}
+  body.board #view{background:var(--bg);border:1px solid var(--line);border-radius:18px;overflow:clip;min-height:calc(100vh / var(--z,1) - var(--hdr) - 10px)}
+  body.board .rail{top:calc(var(--hdr) + var(--sat,0px) + 10px);height:calc(100vh / var(--z,1) - var(--hdr) - 20px);padding:0 12px 0 0;gap:10px}
+  body.board .rail>.bp{background:var(--bg);border:1px solid var(--line);border-radius:18px;margin-bottom:4px}
+  body.board .rail>.bp>.bph{border-radius:18px 18px 0 0}
+  body.board .rail>.bp>.bpb{border-radius:0 0 18px 18px}
+  body.board .rail>.bp[data-p="chart"]>.bpb{overflow:hidden}
+  body.board .rail>.bp>.bpnotch{position:absolute;right:-5px;bottom:-5px;z-index:4;width:38px;height:38px;border-radius:999px;background:var(--bg);color:var(--muted);border:1px solid var(--line);box-shadow:0 0 0 6px var(--pg),0 2px 0 color-mix(in srgb,#000 18%,transparent);transition:transform .12s,box-shadow .12s,color .12s}
+  body.board .rail>.bp>.bpnotch:hover{color:var(--down);transform:translateY(-1px);box-shadow:0 0 0 6px var(--pg),0 3px 0 color-mix(in srgb,#000 18%,transparent)}
+  body.board .rail>.bp>.bpnotch:active{transform:translateY(1px);box-shadow:0 0 0 6px var(--pg),0 1px 0 color-mix(in srgb,#000 18%,transparent)}
+  body.board .rail>.bpaddcol{background:var(--bg);border:1px solid var(--line);border-radius:18px}
+}
+/* Token page: left column switcher */
+.tlhead{position:relative;display:inline-flex;min-width:0}
+.tlttl .h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tlhead .tlmenu{top:calc(100% + 4px);left:0}
+.tlother .tlb{padding:8px 12px 24px}
+.tlother .tlb>.post{margin:0 -12px}
+.tright:has(.tlmenu){overflow:visible!important}
+.tlhead .tlmenu{z-index:40}
+@media (min-width:1100px){
+  body.board .rail>.bp>.bpnotch{right:auto;left:-5px}
+}

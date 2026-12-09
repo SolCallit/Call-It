@@ -1506,9 +1506,9 @@ function vLiveToken(t){const key=t.key,tr=S.watch.has(key),on=calls.filter(k=>k.
  <section class="lpanel pad ${ct==='holders'?'':'cpoff'}" data-lp="holders" data-cp="holders" ${lt==='holders'?'':'hidden'}><div id="lholders">${holdersPanel(t)}</div></section>
  <section class="cpanel ${ct==='calls'?'':'cpoff'}" data-cp="calls">${on.map(post).join('')||'<div class="empty"><b>No calls yet</b><p>Call it first and your entry gets stamped at the live market cap.</p><button class="btn primary" data-act="newcall" data-t="'+key+'">Call it</button></div>'}</section>
  <section class="cpanel pad ${ct==='info'?'':'cpoff'}" data-cp="info">${liveStats(t)}<div class="llinks">${liveLinks(t)}</div>${pairCard(t)}${aboutCard(t)}</section>${trdSection(t,lt)}</div>
- <div class="tright"><section class="lpanel" data-lp="calls" ${lt==='calls'?'':'hidden'}><div class="pad" style="padding-bottom:0"><div class="lpcallh"><b class="h2">Calls on $${esc(t.sym)}</b><button class="btn sm primary" data-act="newcall" data-t="${key}">Call it</button></div></div>
+ <div class="tright">${tlKind()==='calls'?`<section class="lpanel" data-lp="calls" ${lt==='calls'?'':'hidden'}><div class="pad" style="padding-bottom:0"><div class="lpcallh">${tlTitle(`Calls on $${esc(t.sym)}`)}<button class="btn sm primary" data-act="newcall" data-t="${key}">Call it</button></div></div>
  <div id="feed" style="border-top:1px solid var(--line);margin-top:6px">${on.map(post).join('')||'<div class="empty"><b>No calls yet</b><p>Call it first and your entry gets stamped at the live market cap.</p></div>'}</div></section>
- ${(h=>h?`<div class="termmore"><div class="pad" style="padding-bottom:6px"><b class="h2">Latest on Callit</b></div>${h}</div>`:'')(calls.filter(k=>visible(k)&&k.t!==key).slice(0,12).map(post).join(''))}</div>
+ ${(h=>h?`<div class="termmore"><div class="pad" style="padding-bottom:6px"><b class="h2">Latest on Callit</b></div>${h}</div>`:'')(calls.filter(k=>visible(k)&&k.t!==key).slice(0,12).map(post).join(''))}`:tlOther(lt)}</div>
  <div class="tleft"><section class="lpanel pad" data-lp="swap" ${lt==='swap'?'':'hidden'}>
  ${key===SOL_MINT||key===USDC_MINT?`<div class="card"><h3>Swap</h3><div data-swapbox></div></div>`:`<div class="card"><div class="tradeh"><h3>Trade $${esc(t.sym)}</h3><span class="ordbtns"><button class="btn sm ghost" data-act="ord" data-k="${key}" data-f="limit">${ic('up',14)} Limit</button><button class="btn sm ghost" data-act="ord" data-k="${key}" data-f="tpsl">${ic('target',14)} TP / SL</button></span></div><div data-swapbox data-tok="${key}"></div><div id="tokords">${ordersList(key)}</div></div>`}${posCard(key)}</section>
  <section class="lpanel pad" data-lp="info" ${lt==='info'?'':'hidden'}>
@@ -1705,6 +1705,15 @@ setInterval(()=>{if(document.hidden)return;const [,r,p]=location.hash.split('/')
 function liveTick(t){const pr=$('#lprice'),cg=$('#lchg'),st=$('#lstats');if(!pr)return;const ch=((t.L||{}).chg||{}).h24;
  const dir=t._lp?Math.sign(t.price-t._lp):0;t._lp=t.price;if(LCHART&&LCHART.tick&&S.lsrc==='callit')LCHART.tick(t.price);
  flashSet(pr,S.lmode==='mc'?fmtSmall(mcap(t)):fmtSmall(t.price),dir);cg.className='num '+pcls(ch);cg.textContent=pctS(ch)+' 24h';st.innerHTML=liveStats(t);const lh=$('#lheat');if(lh)lh.innerHTML=heatCard(t);renderSwapsSoft()}
+/* Token page, left column: Calls by default, switchable to another page from its title. Saved per browser. */
+const TLK0=()=>({calls:['Calls on this token','promote',''],home:['Home feed','home','#/home'],market:BP.market,callers:BP.callers,trending:BP.trending,news:BP.news,spot:BP.spot,watch:BP.watch});
+let TLMENU=false;
+const tlKind=()=>{let k='';try{k=localStorage.getItem('callit.tokleft')||''}catch(_){}return TLK0()[k]?k:'calls'};
+const tlMenu=()=>TLMENU?`<div class="bpmenu tlmenu" role="menu" aria-label="Change this column">${Object.keys(TLK0()).map(x=>`<button role="menuitemradio" aria-checked="${x===tlKind()}" class="${x===tlKind()?'on':''}" data-act="tlpick" data-to="${x}">${ic(TLK0()[x][1],15)}<span>${TLK0()[x][0]}</span>${x===tlKind()?ic('check',14):''}</button>`).join('')}</div>`:'';
+const tlTitle=l=>`<span class="tlhead"><button class="bpttl tlttl" data-act="tlmenu" aria-haspopup="menu" aria-expanded="${TLMENU}" title="Change this column"><b class="h2">${l}</b>${ic('down',14)}</button>${tlMenu()}</span>`;
+function tlOther(lt){const k=tlKind(),[l,,href]=TLK0()[k];
+ return `<section class="lpanel tlother" data-lp="calls" ${lt==='calls'?'':'hidden'}><div class="pad" style="padding-bottom:0"><div class="lpcallh">${tlTitle(l)}<a class="lnk" href="${href}">Open</a></div></div><div class="tlb">${k==='home'?sideBody('home'):bpBody(k)}</div></section>`}
+document.addEventListener('pointerdown',e=>{if(TLMENU&&!(e.target.closest&&e.target.closest('.tlhead'))){TLMENU=false;render()}});
 function vToken(sym){try{if(sym&&(T[sym]||isMintStr(sym)))localStorage.setItem('callit.lastTok',sym)}catch(_){}const t=T[sym];if(!t)return isMintStr(sym)?(loadLiveToken(sym),vTokenLoading(sym)):vHome();if(t.live)return vLiveToken(t);const on=calls.filter(k=>k.t===sym),tr=S.watch.has(sym);
  const head=`<div class="pad" style="padding-bottom:0"><div style="display:flex;align-items:center;gap:12px">${tokav(t.key)}<div style="flex:1;min-width:0"><b class="h2">${esc(t.name)}</b> <span class="muted">$${t.sym}</span><div><span class="chain">${t.chain}</span> <button class="copyca" data-act="copy" data-v="${esc(t.ca)}">${short(t.ca)} ${ic('copy',13)}</button></div></div>
  <button class="btn sm ${tr?'primary':'ghost'}" data-act="track" data-t="${sym}">${ic('star',15,tr)} ${tr?'On watchlist':'Watchlist'}</button></div>`;
@@ -2234,7 +2243,7 @@ let BPMENU=null;
 const bpMenu=k=>`<div class="bpmenu" role="menu" aria-label="Change panel">${Object.keys(BP).map(x=>`<button role="menuitemradio" aria-checked="${x===k}" class="${x===k?'on':''}" data-act="bppick" data-f="${k}" data-to="${x}">${ic(BP[x][1],15)}<span>${BP[x][0]}</span>${x===k?ic('check',14):''}</button>`).join('')}</div>`;
 function board(){const on=bpGet(),more=Object.keys(BP).some(k=>!on.includes(k)),addB=`<button class="ib bpadd" data-act="bpadd" aria-label="Add a page" title="Add a page">${ic('plus',17)}</button>`;
  if(!on.length)return bpRz('feed','feed')+(more?`<div class="bpaddcol">${addB}<span>Add a page</span></div>`:'');
- return bpRz('feed','feed')+on.map(k=>{const [l,icn,h0]=BP[k],href=k==='chart'?`#/token/${esc(lastTok())}`:h0,last=k===on[on.length-1];return `<section class="bp" data-p="${k}" aria-label="${l}"${k==='chart'?` data-src="${esc(bpChartSrc())}"`:''}${bpStyle(k)}><header class="bph"><button class="ib bpgrip" draggable="true" data-grip="${k}" aria-label="Drag to move ${l}" title="Drag to move">${ic('grip',16)}</button><span class="bpic">${ic(icn,17)}</span><button class="bpttl" data-act="bpmenu" data-f="${k}" aria-haspopup="menu" aria-expanded="${BPMENU===k}"><h3>${l}</h3>${ic('down',14)}</button>${BPMENU===k?bpMenu(k):''}${k==='chart'?bpChartHead():''}<a class="lnk bpopen" href="${href}">Open</a><button class="ib bpdel" data-act="bpdel" data-f="${k}" aria-label="Remove ${l} panel" title="Remove panel">${ic('trash',16)}</button>${last&&more?addB:''}</header><div class="bpb" data-p="${k}">${bpBody(k)}${last&&k!=='chart'?railFoot():''}</div>${bpRz(k,l)}</section>`}).join('')
+ return bpRz('feed','feed')+on.map(k=>{const [l,icn,h0]=BP[k],href=k==='chart'?`#/token/${esc(lastTok())}`:h0,last=k===on[on.length-1];return `<section class="bp" data-p="${k}" aria-label="${l}"${k==='chart'?` data-src="${esc(bpChartSrc())}"`:''}${bpStyle(k)}><header class="bph"><button class="ib bpgrip" draggable="true" data-grip="${k}" aria-label="Drag to move ${l}" title="Drag to move">${ic('grip',16)}</button><span class="bpic">${ic(icn,17)}</span><button class="bpttl" data-act="bpmenu" data-f="${k}" aria-haspopup="menu" aria-expanded="${BPMENU===k}"><h3>${l}</h3>${ic('down',14)}</button>${BPMENU===k?bpMenu(k):''}${k==='chart'?bpChartHead():''}<a class="lnk bpopen" href="${href}">Open</a>${last&&more?addB:''}</header><div class="bpb" data-p="${k}">${bpBody(k)}${last&&k!=='chart'?railFoot():''}</div><button class="ib bpdel bpnotch" data-act="bpdel" data-f="${k}" aria-label="Remove ${l} panel" title="Remove panel">${ic('x',16)}</button>${bpRz(k,l)}</section>`}).join('')
 }
 function bpAddModal(){const off=Object.keys(BP).filter(k=>!bpGet().includes(k));if(!off.length)return;
  modal('Add a panel','Panels sit beside your feed and scroll on their own.',`<div class="bpopts">${off.map(k=>`<button class="bpopt" data-bp="${k}"><span class="bpic">${ic(BP[k][1],18)}</span><b>${BP[k][0]}</b><span class="hint">Add</span></button>`).join('')}</div>`,
@@ -4615,7 +4624,7 @@ document.addEventListener('click',e=>{
  if(a==='close'){if(e.target.closest('.wstar')){const w=e.target.closest('.wstar');e.preventDefault();const t=w.dataset.t,on=!S.watch.has(t);on?S.watch.add(t):S.watch.delete(t);bg('/api/social',{action:'watch',key:t,on});w.classList.toggle('on',on);w.innerHTML=ic('star',17,on);toast(on?`$${symOf(t)} added to your watchlist`:`$${symOf(t)} removed from your watchlist`);return}
   if(e.target===b||b.tagName!=='DIV'){closeModal()}return}
  const act={
-  rmt:()=>{S.rmt=b.dataset.f;drawRail()},rmgo:()=>{S.mt='trenches';S.tt=b.dataset.f},
+  rmt:()=>{S.rmt=b.dataset.f;drawRail();if(currentRoute()==='token'&&tlKind()==='market')render()},rmgo:()=>{S.mt='trenches';S.tt=b.dataset.f},
   ubell:()=>ubellModal(b.dataset.h),pushon:()=>pushOn(),pushoff:()=>pushOff(),bell:()=>bellModal(b.dataset.t),
   aladd:()=>{const a=$('#alw'),l=$('#all');const v=(a.value||'').trim();if(!isMintStr(v))return toast('Paste a valid Solana wallet address');b.disabled=true;
    API('/api/alerts/wallets',{body:{address:v,label:l.value}}).then(j=>{toast(j.live?'Tracking. You’ll get a pop-up on every swap':'Saved. Live tracking starts once Helius is set up');if(pushState()==='off')setTimeout(()=>pushOn(),400);AL.d=null;alLoad(1)}).catch(e=>toast(e.message)).finally(()=>{b.disabled=false})},
@@ -4680,6 +4689,8 @@ document.addEventListener('click',e=>{
   bubpick:()=>{const i=+b.dataset.i;BUBX.sel=BUBX.sel===i?-1:i;const w=$('#bubwrap');if(w&&BUBT)w.innerHTML=bubbles(BUBT)},bubpool:()=>{BUBX.pool=!BUBX.pool;BUBX.sel=-1;const w=$('#bubwrap');if(w&&BUBT)w.innerHTML=bubbles(BUBT)},
   setzoom:()=>{try{localStorage.setItem('callit.zoom',b.dataset.f)}catch(_){}zoomApply();closeModal();currentRoute()==='settings'?render():settingsModal()},
   bpadd:()=>bpAddModal(),
+  tlmenu:()=>{TLMENU=!TLMENU;render()},
+  tlpick:()=>{try{localStorage.setItem('callit.tokleft',b.dataset.to)}catch(_){}TLMENU=false;render()},
   bpdel:()=>{const k=b.dataset.f;bpSet(bpGet().filter(x=>x!==k));BPMENU=null;drawRail();toast(`${BP[k][0]} removed. Add it back with the + button`)},
   bpmenu:()=>{BPMENU=BPMENU===b.dataset.f?null:b.dataset.f;drawRail()},
   csort:()=>{S.csort=b.dataset.f;render()},
