@@ -2194,9 +2194,16 @@ const SOLMINT='So11111111111111111111111111111111111111112';
 const lastTok=()=>{let k='';try{k=localStorage.getItem('callit.lastTok')||''}catch(_){}return k&&(T[k]||isMintStr(k))?k:SOLMINT};
 const bpChartSrc=()=>dexChartUrl(lastTok());
 const bpChartHead=()=>{const k=lastTok(),t=T[k];if(!t)return '';const c=chgOf(t,'24h');return `<a class="bpchtok" href="#/token/${esc(k)}" title="Open $${esc(t.sym)}"><b>$${esc(t.sym)}</b> <span class="num">${fmtUsd(mcap(t))}</span>${c!=null?` <span class="num ${c>=0?'up':'down'}">${fmtPct(c)}</span>`:''}</a>`};
+let BPTOKBUSY='';
+function bpChartRest(){const k=lastTok(),t=T[k];
+ if(!t){if(BPTOKBUSY!==k&&isMintStr(k)){BPTOKBUSY=k;fetchToken(k).then(x=>{if(x){regLive(x);drawRail()}}).catch(()=>{})}return `<div class="bpchrest"><div class="card">${rskel(4)}</div></div>`}
+ const on=calls.filter(c=>c.t===k&&visible(c)),tab=['holders','trades','calls'].includes(S.bpct)?S.bpct:'holders';
+ const tabs=[['holders','Holders','profile'],['trades','Trades','market'],['calls','Calls','promote']].map(([x,l,i])=>`<button role="tab" aria-selected="${tab===x}" class="${tab===x?'on':''}" data-act="bpct" data-f="${x}">${ic(i,15)}<span>${l}</span>${x==='calls'&&on.length?`<b class="num">${on.length}</b>`:''}</button>`).join('');
+ const body=tab==='holders'?`<div class="bpchhold">${holdersPanel(t)}</div>`:tab==='trades'?trdSection(t,'trades'):(on.map(post).join('')||`<div class="empty"><b>No calls yet</b><p>Call it first and your entry gets stamped at the live market cap.</p><button class="btn primary" data-act="newcall" data-t="${esc(k)}">Call it</button></div>`);
+ return `<div class="bpchrest">${tradable(t)?`<div class="card bpchsw"><div data-swapbox data-tok="${esc(k)}"></div></div>`:''}<div class="ltabs bpchtabs" role="tablist" aria-label="Token sections">${tabs}</div><div class="bpchbody">${body}</div></div>`}
 const bpEmpty=t=>`<p class="hint" style="margin:14px 4px">${t}</p>`;
 function bpBody(k){
- if(k==='chart')return `<iframe class="bpchif" src="${bpChartSrc()}" title="Token chart" loading="lazy" allow="clipboard-write"></iframe>`;
+ if(k==='chart')return `<div class="bpchcard"><iframe class="bpchif" src="${bpChartSrc()}" title="Token chart" loading="lazy" allow="clipboard-write"></iframe></div>${bpChartRest()}`;
  if(k==='market'){const m=['new','almost','grad'].includes(S.rmt)?S.rmt:'new',L={new:'New',almost:'Bonding',grad:'Migrated'};
   const rows=feedRows(m,defFil()),list=(rows||[]).filter(t=>t&&t.sym).slice(0,40);
   const sub=t=>m==='almost'?`<span class="rbond"><i style="width:${Math.round(bond(t))}%"></i></span>${Math.round(bond(t))}%`:m==='new'?`${ageS(t)||'new'} old`:`Migrated ${ageS(t)} ago`;
@@ -2249,14 +2256,15 @@ function bpAddModal(){const off=Object.keys(BP).filter(k=>!bpGet().includes(k));
  modal('Add a panel','Panels sit beside your feed and scroll on their own.',`<div class="bpopts">${off.map(k=>`<button class="bpopt" data-bp="${k}"><span class="bpic">${ic(BP[k][1],18)}</span><b>${BP[k][0]}</b><span class="hint">Add</span></button>`).join('')}</div>`,
   m=>m.addEventListener('click',e=>{const o=e.target.closest('[data-bp]');if(!o)return;const v=bpGet(),k=o.dataset.bp;if(k==='chart')v.unshift(k);else v.push(k);bpSet(v);closeModal();drawRail()}))}
 function drawRail(){const r=$('#rail');if(!r||document.body.classList.contains('bpdrag')||BPDRAG)return;const keep={};r.querySelectorAll('.bpb').forEach(b=>keep[b.dataset.p]=b.scrollTop);const sl=r.scrollLeft;
- document.body.classList.toggle('board',boardOn());bpApplyFeed();drawSides();const sf0=$('#sidefeed'),st0=sf0?sf0.scrollTop:0;bpPatch(r,rail());r.scrollLeft=sl;if(r.querySelector('.sidep [data-swapbox]'))renderSwaps();{const sf=$('#sidefeed');if(sf&&st0)sf.scrollTop=st0}r.querySelectorAll('.bpb').forEach(b=>{if(keep[b.dataset.p])b.scrollTop=keep[b.dataset.p]})}
+ document.body.classList.toggle('board',boardOn());bpApplyFeed();drawSides();const sf0=$('#sidefeed'),st0=sf0?sf0.scrollTop:0;bpPatch(r,rail());r.querySelectorAll('.bp [data-swapbox]').forEach(el=>{if(!el.firstChild)el.innerHTML=swapHTML(el.dataset.tok||null)});document.body.classList.toggle('bp0',boardOn()&&!bpGet().length);r.scrollLeft=sl;if(r.querySelector('.sidep [data-swapbox]'))renderSwaps();{const sf=$('#sidefeed');if(sf&&st0)sf.scrollTop=st0}r.querySelectorAll('.bpb').forEach(b=>{if(keep[b.dataset.p])b.scrollTop=keep[b.dataset.p]})}
 /* Re-renders keep the chart panel's iframe in place (moving or rebuilding an iframe reloads the chart). */
 function bpPatch(r,html){const old=r.querySelector('.bp[data-p="chart"]');if(!old){r.innerHTML=html;return}
  const t=document.createElement('template');t.innerHTML=html;const nw=t.content.querySelector('.bp[data-p="chart"]');
  if(!nw||nw.dataset.src!==old.dataset.src){r.innerHTML=html;return}
  const kids=[...t.content.childNodes],i=kids.indexOf(nw);if(i<0){r.innerHTML=html;return}
  [...r.childNodes].forEach(n=>{if(n!==old)n.remove()});kids.slice(0,i).forEach(n=>r.insertBefore(n,old));kids.slice(i+1).forEach(n=>r.appendChild(n));
- const oh=old.querySelector('.bph'),nh=nw.querySelector('.bph');if(oh&&nh)old.replaceChild(nh,oh);old.setAttribute('style',nw.getAttribute('style')||'')}
+ const oh=old.querySelector('.bph'),nh=nw.querySelector('.bph');if(oh&&nh)old.replaceChild(nh,oh);old.setAttribute('style',nw.getAttribute('style')||'');
+ const or=old.querySelector('.bpchrest'),nr=nw.querySelector('.bpchrest');if(or&&nr){const os=or.querySelector('[data-swapbox]'),ns=nr.querySelector('[data-swapbox]');if(os&&ns&&os.dataset.tok===ns.dataset.tok&&os.firstChild)ns.replaceWith(os);or.replaceWith(nr)}}
 /* Resize: drag a divider; double-click resets that column. Arrow keys work too. */
 document.addEventListener('pointerdown',e=>{const h=e.target.closest&&e.target.closest('.bprz');if(!h)return;e.preventDefault();
  const k=h.dataset.rz,col=k==='feed'?$('#view'):h.closest('.bp');if(!col)return;const x0=e.clientX,w0=col.getBoundingClientRect().width/curZoom(),z=curZoom();
@@ -4689,6 +4697,7 @@ document.addEventListener('click',e=>{
   bubpick:()=>{const i=+b.dataset.i;BUBX.sel=BUBX.sel===i?-1:i;const w=$('#bubwrap');if(w&&BUBT)w.innerHTML=bubbles(BUBT)},bubpool:()=>{BUBX.pool=!BUBX.pool;BUBX.sel=-1;const w=$('#bubwrap');if(w&&BUBT)w.innerHTML=bubbles(BUBT)},
   setzoom:()=>{try{localStorage.setItem('callit.zoom',b.dataset.f)}catch(_){}zoomApply();closeModal();currentRoute()==='settings'?render():settingsModal()},
   bpadd:()=>bpAddModal(),
+  bpct:()=>{S.bpct=b.dataset.f;drawRail()},
   tlmenu:()=>{TLMENU=!TLMENU;render()},
   tlpick:()=>{try{localStorage.setItem('callit.tokleft',b.dataset.to)}catch(_){}TLMENU=false;render()},
   bpdel:()=>{const k=b.dataset.f;bpSet(bpGet().filter(x=>x!==k));BPMENU=null;drawRail();toast(`${BP[k][0]} removed. Add it back with the + button`)},
