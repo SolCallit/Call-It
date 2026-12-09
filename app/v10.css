@@ -1651,3 +1651,7 @@ i.spin,span.spin{display:inline-block;flex:none;vertical-align:-3px}
 .csoonbox{display:flex;flex-direction:column;gap:12px}
 .csoonbox p{line-height:1.5}
 .csoonbox .btn{align-self:flex-start;margin-top:4px}
+
+/* Dec 9: DexScreener chart sits flush in the card (no inner frame) and its "Tracked by" footer (38px) is cropped off */
+.chcard.isdex .lchart,.chcard.isdex .lchart.dsx{border:0;margin:0;background:transparent;border-radius:0 0 16.5px 16.5px;overflow:hidden}
+.chcard.isdex .lchart.dsx iframe{position:absolute;inset:auto;top:0;left:0;width:100%;height:calc(100% + 38px)!important}
