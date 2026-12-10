@@ -20,6 +20,8 @@ create table if not exists public.statuses (
   created_at  timestamptz not null default now(),
   expires_at  timestamptz not null default now() + interval '24 hours'
 );
+-- Tables made from the first draft of this file have no audience column.
+alter table public.statuses add column if not exists audience text not null default 'everyone' check (audience in ('everyone', 'followers'));
 create index if not exists statuses_live_idx on public.statuses (expires_at desc);
 create index if not exists statuses_owner_idx on public.statuses (profile_id, created_at desc);
 

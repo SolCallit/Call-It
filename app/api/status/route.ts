@@ -19,9 +19,11 @@ export async function GET(req: Request) {
   const db = dbOrNull();
   if (!db) return json({ people: [] });
   const me = await maybeMe(req);
-  const { data, error } = await db.from('statuses')
-    .select('id, profile_id, kind, body, media_url, bg, mint, audience, created_at, profiles(handle, display_name, avatar_url)')
+  const sel = (cols: string) => db.from('statuses').select(`${cols}, profiles(handle, display_name, avatar_url)`)
     .gt('expires_at', new Date().toISOString()).order('created_at', { ascending: true }).limit(400);
+  let { data, error } = await sel('id, profile_id, kind, body, media_url, bg, mint, audience, created_at');
+  // Table made before the Public/Private option: read without it (everything counts as public).
+  if (error && /audience/.test(error.message)) ({ data, error } = await sel('id, profile_id, kind, body, media_url, bg, mint, created_at'));
   if (error) return missing(error.message) ? NextResponse.json({ people: [], pending: true }, nocache) : json({ error: 'db_read', detail: error.message }, 500);
   const seen = new Set<string>(), follows = new Set<string>(), views: Record<string, number> = {};
   if (me) {
@@ -94,9 +96,14 @@ export async function POST(req: Request) {
   const bg = Number.isInteger(b.bg) && (b.bg as number) >= 0 && (b.bg as number) <= 11 ? (b.bg as number) : 0;
   const { count } = await db.from('statuses').select('id', { count: 'exact', head: true }).eq('profile_id', me.id).gt('expires_at', new Date().toISOString());
   if ((count || 0) >= 30) return json({ error: 'You have 30 live statuses. Let some expire first.' }, 429);
-  const { data, error } = await db.from('statuses')
-    .insert({ profile_id: me.id, kind, body, media_url: media as string | null, bg, mint: isMint(b.mint) ? b.mint : null, audience: b.audience === 'followers' ? 'followers' : 'everyone' })
-    .select('id').single();
+  const row: Record<string, unknown> = { profile_id: me.id, kind, body, media_url: media as string | null, bg, mint: isMint(b.mint) ? b.mint : null, audience: b.audience === 'followers' ? 'followers' : 'everyone' };
+  let { data, error } = await db.from('statuses').insert(row).select('id').single();
+  // No audience column yet: a Private status would leak as public, so refuse it; post Public ones without the column.
+  if (error && /audience/.test(error.message)) {
+    if (row.audience === 'followers') return json({ error: 'Private status switches on after the database update. Post it as Public for now.' }, 503);
+    delete row.audience;
+    ({ data, error } = await db.from('statuses').insert(row).select('id').single());
+  }
   if (error) return json({ error: missing(error.message) ? 'run_migration_0040' : 'db_write', detail: error.message }, missing(error.message) ? 503 : 500);
-  return json({ id: data.id });
+  return json({ id: data!.id });
 }
