@@ -19,19 +19,28 @@ export async function GET(req: Request) {
   const db = dbOrNull();
   if (!db) return json({ people: [] });
   const me = await maybeMe(req);
-  const sel = (cols: string) => db.from('statuses').select(`${cols}, profiles(handle, display_name, avatar_url)`)
+  const sel = (cols: string) => db.from('statuses').select(cols)
     .gt('expires_at', new Date().toISOString()).order('created_at', { ascending: true }).limit(400);
   let { data, error } = await sel('id, profile_id, kind, body, media_url, bg, mint, audience, created_at');
   // Table made before the Public/Private option: read without it (everything counts as public).
   if (error && /audience/.test(error.message)) ({ data, error } = await sel('id, profile_id, kind, body, media_url, bg, mint, created_at'));
-  if (error) return missing(error.message) ? NextResponse.json({ people: [], pending: true }, nocache) : json({ error: 'db_read', detail: error.message }, 500);
+  if (error) return missing(error.message) ? NextResponse.json({ people: [], pending: true, detail: error.message }, nocache) : json({ error: 'db_read', detail: error.message }, 500);
+  // Posters looked up on their own (no embedded join, so a stale schema cache can't break the read).
+  const raw = (data || []) as unknown as Row[];
+  const pids = [...new Set(raw.map((r) => r.profile_id))];
+  const prof = new Map<string, Row['profiles']>();
+  if (pids.length) {
+    const { data: ps } = await db.from('profiles').select('id, handle, display_name, avatar_url').in('id', pids);
+    for (const p of (ps || []) as { id: string; handle: string; display_name: string | null; avatar_url: string | null }[]) prof.set(p.id, { handle: p.handle, display_name: p.display_name, avatar_url: p.avatar_url });
+  }
+  for (const r of raw) r.profiles = prof.get(r.profile_id) || null;
   const seen = new Set<string>(), follows = new Set<string>(), views: Record<string, number> = {};
   if (me) {
     const { data: f } = await db.from('follows').select('target_handle').eq('profile_id', me.id);
     for (const x of f || []) follows.add(String(x.target_handle).toLowerCase());
   }
   // Private statuses: only the poster and people who follow them.
-  const rows = ((data || []) as unknown as Row[]).filter((r) => r.profiles && (r.audience !== 'followers' || (me && (r.profile_id === me.id || follows.has(r.profiles.handle.toLowerCase())))));
+  const rows = raw.filter((r) => r.profiles && (r.audience !== 'followers' || (me && (r.profile_id === me.id || follows.has(r.profiles.handle.toLowerCase())))));
   const ids = rows.map((r) => r.id);
   if (me && ids.length) {
     const { data: v } = await db.from('status_views').select('status_id').eq('profile_id', me.id).in('status_id', ids);

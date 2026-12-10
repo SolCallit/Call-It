@@ -1946,3 +1946,4 @@ body{--pg:color-mix(in srgb,var(--text) 5%,var(--bg))}
 .avwrap.pfst{padding:5px}
 .avwrap.pfst::before{background:color-mix(in srgb,var(--hi) 70%,#7cc4ff)}
 .celacts .btn svg{transform:rotate(180deg)}
+.ngkseg{width:100%;margin-bottom:6px}

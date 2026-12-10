@@ -4137,23 +4137,25 @@ function chNewDM(){if(!chOn())return connectModal(chNewDM);const pk=chPeople(h=>
 function chNewMenu(){if(!chOn())return connectModal(chNewMenu);
  modal('Start a chat','',`<div class="chpick"><button class="chpk" data-cx="newdm">${ic('reply',22)}<span><b>Message someone</b><em>One-to-one, encrypted</em></span></button>
  <button class="chpk" data-cx="newgroup" data-f="private">${ic('lock',22)}<span><b>Private group</b><em>Invite-only, encrypted, no filters</em></span></button>
- <button class="chpk" data-cx="newgroup" data-f="public">${ic('shield',22)}<span><b>Public group</b><em>Anyone can find it. Guarded against scams</em></span></button></div>`)}
-function chNewGroup(kind){if(!chOn())return connectModal(()=>chNewGroup(kind));const D={kind:kind==='public'?'public':'private',cat:'crypto',sel:new Set()};
+ <button class="chpk" data-cx="newgroup" data-f="public">${ic('shield',22)}<span><b>Public group</b><em>Anyone can find it. Guarded against scams</em></span></button>
+ <button class="chpk" data-cx="newgroup" data-f="channel">${ic('radio',22)}<span><b>Channel</b><em>You post, followers read and get a ping</em></span></button></div>`)}
+function chNewGroup(kind){if(!chOn())return connectModal(()=>chNewGroup(kind));const D={kind:kind==='public'||kind==='channel'?kind:'private',cat:'crypto',sel:new Set()};const KS=['private','public','channel'];
  const pk=chPeople(null,{multi:true,sel:D.sel,change:s=>{D.sel=s}});
- modal('New group','',`<div class="ctog sm" role="tablist" data-on="${D.kind}" id="ngk"><span class="ctog-thumb" aria-hidden="true"></span><button type="button" role="tab" data-k="private" class="${D.kind==='private'?'on':''}">${ic('lock',15)}<span>Private</span></button><button type="button" role="tab" data-k="public" class="${D.kind==='public'?'on':''}">${ic('shield',15)}<span>Public</span></button></div>
+ modal('New group','',`<div class="tgl vseg ngkseg" role="tablist" aria-label="Group type" style="--i:${KS.indexOf(D.kind)};--n:3" id="ngk"><button type="button" role="tab" data-k="private" class="${D.kind==='private'?'on':''}">${ic('lock',14)}<span>Private</span></button><button type="button" role="tab" data-k="public" class="${D.kind==='public'?'on':''}">${ic('shield',14)}<span>Public</span></button><button type="button" role="tab" data-k="channel" class="${D.kind==='channel'?'on':''}">${ic('radio',14)}<span>Channel</span></button></div>
  <p class="hint chkhint" id="ngh"></p>
  <div class="field" id="ngcw"><label>Community type</label><div class="tgl vseg" id="ngc" style="--i:0;--n:2" role="tablist" aria-label="Community type"><button type="button" role="tab" data-c="crypto" class="on" aria-selected="true"><span>Crypto</span></button><button type="button" role="tab" data-c="general" aria-selected="false"><span>Non-crypto</span></button></div></div>
  <div class="field"><label for="ngt">Name</label><input id="ngt" class="input" maxlength="48" placeholder="e.g. Sunday Runners"></div>
  <div class="field"><label for="nga">What’s it about? <span class="hint" style="float:right">Optional</span></label><input id="nga" class="input" maxlength="160" placeholder="The token, the narrative, the vibe"></div>
  <div id="ngp"><label class="hint" style="display:block;margin:2px 0 8px;font-weight:600">Add people <span style="float:right">Or share the invite link later</span></label>${pk.html}</div>
  <div class="err" id="nge"></div><button class="btn primary block" id="ngo" disabled>Create group</button>`,
- m=>{const k=$('#ngk',m),t=$('#ngt',m),go=$('#ngo',m),hint=()=>{k.dataset.on=D.kind;k.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.k===D.kind));
-   $('#ngcw',m).style.display=D.kind==='public'?'':'none';$('#ngh',m).innerHTML=D.kind==='private'?`${ic('lock',12)} Invite-only and encrypted. Nothing is filtered, it’s your room.`:`${ic('shield',12)} Anyone can find and join. Drainer links, invite links and scam lines are blocked.`};
+ m=>{const k=$('#ngk',m),t=$('#ngt',m),go=$('#ngo',m),ch=()=>D.kind==='channel',hint=()=>{k.style.setProperty('--i',KS.indexOf(D.kind));k.querySelectorAll('button').forEach(b=>{b.classList.toggle('on',b.dataset.k===D.kind);b.setAttribute('aria-selected',b.dataset.k===D.kind)});
+   $('#ngcw',m).style.display=D.kind==='public'?'':'none';$('#ngp',m).style.display=ch()?'none':'';const tt=$('.mht h2',m)||$('.modal h2',m);if(tt)tt.textContent=ch()?'New channel':'New group';go.textContent=ch()?'Create channel':'Create group';t.placeholder=ch()?'e.g. Morning Runners Alpha':'e.g. Sunday Runners';$('#nga',m).placeholder=ch()?'Calls, market notes, launch alerts':'The token, the narrative, the vibe';
+   $('#ngh',m).innerHTML=D.kind==='private'?`${ic('lock',12)} Invite-only and encrypted. Nothing is filtered, it’s your room.`:ch()?`${ic('radio',12)} One-way: only you and admins you pick post. Anyone can follow and gets a ping on every post.`:`${ic('shield',12)} Anyone can find and join. Drainer links, invite links and scam lines are blocked.`};
   hint();pk.mount(m);k.onclick=e=>{const b=e.target.closest('[data-k]');if(b){D.kind=b.dataset.k;hint()}};t.oninput=()=>{go.disabled=!t.value.trim()};
   $('#ngc',m).onclick=e=>{const c=e.target.closest('[data-c]');if(!c)return;D.cat=c.dataset.c;const g=$('#ngc',m);g.style.setProperty('--i',D.cat==='general'?1:0);g.querySelectorAll('[data-c]').forEach(x=>{x.classList.toggle('on',x===c);x.setAttribute('aria-selected',x===c)})};
-  go.onclick=()=>{go.disabled=true;go.textContent='Creating…';API('/api/chat',{body:{action:'create',kind:D.kind,category:D.kind==='public'?D.cat:undefined,title:t.value.trim(),about:$('#nga',m).value.trim(),members:[...D.sel]}})
-   .then(j=>{closeModal();CH.inbox=null;CH.tab=D.kind;CH.showInfo=j.id;location.hash='#/messages/c-'+j.id;toast('Group created')})
-   .catch(e=>{$('#nge',m).textContent=chErr(e);go.disabled=false;go.textContent='Create group'})}})}
+  go.onclick=()=>{go.disabled=true;go.textContent='Creating…';API('/api/chat',{body:{action:'create',kind:D.kind,category:D.kind==='public'?D.cat:undefined,title:t.value.trim(),about:$('#nga',m).value.trim(),members:ch()?[]:[...D.sel]}})
+   .then(j=>{closeModal();CH.inbox=null;if(ch())CH.chd=null;CH.tab=ch()?'channels':D.kind;try{localStorage.setItem('callit.ctab',CH.tab)}catch(_){}CH.showInfo=j.id;location.hash='#/messages/c-'+j.id;toast(ch()?'Channel created':'Group created')})
+   .catch(e=>{const er=String(e&&e.message||e);$('#nge',m).textContent=ch()&&/0040/.test(er)?'Channels switch on after the database update.':chErr(e);go.disabled=false;go.textContent=ch()?'Create channel':'Create group'})}})}
 /* What the signed-in user's tier unlocks (lib/premium/perks): limits, faster live data, extras. */
 function PERK(){const p=S.premium;return perksOf(p&&p.until>Date.now()?p.tier:null)}
 function upsell(msg){toast(msg);setTimeout(()=>{if(!document.querySelector('#modal .modal'))location.hash='#/premium'},1400)}
@@ -4278,7 +4280,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-cx]');if(!
  const go={
   tab:()=>{if(CH.tab===f)return;CH.tab=f;try{localStorage.setItem('callit.ctab',f)}catch(_){}const tg=b.closest('.chseg');if(tg){const bs=[...tg.querySelectorAll('[data-cx="tab"]')];tg.style.setProperty('--i',Math.max(0,bs.indexOf(b)));bs.forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-selected',x===b)})}setTimeout(()=>{if(document.getElementById('chdock')&&b.closest('#chdock'))drawDock();else render()},180)},
   stview:()=>stOpen(f),stnew:stNew,
-  newchan:()=>{closeModal();setTimeout(chNewChannel,10)},
+  newchan:()=>{closeModal();setTimeout(()=>chNewGroup('channel'),10)},
   retry:()=>{CH.ierr='';loadInbox();render()},
   newmenu:chNewMenu,newdm:()=>{closeModal();setTimeout(chNewDM,10)},newgroup:()=>{closeModal();setTimeout(()=>chNewGroup(f),10)},
   open:()=>{location.hash='#/messages/c-'+f},
