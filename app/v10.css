@@ -1947,3 +1947,10 @@ body{--pg:color-mix(in srgb,var(--text) 5%,var(--bg))}
 .avwrap.pfst::before{background:color-mix(in srgb,var(--hi) 70%,#7cc4ff)}
 .celacts .btn svg{transform:rotate(180deg)}
 .ngkseg{width:100%;margin-bottom:6px}
+/* Small status ring (Callerboard rows) */
+.stmini{position:relative;flex:none;display:inline-grid;place-items:center;padding:2.5px;border:0;border-radius:50%;background:none;cursor:pointer;isolation:isolate;transition:transform .15s}
+.stmini:hover{transform:scale(1.06)}
+.stmini::before{content:"";position:absolute;inset:0;border-radius:50%;z-index:-1;background:color-mix(in srgb,var(--hi) 70%,#7cc4ff)}
+.stmini.new::before{background:conic-gradient(from 210deg,#2f6bff,#7cc4ff,#ffffff,#7cc4ff,#2f6bff);animation:cstspin 4s linear infinite}
+.stmini::after{content:"";position:absolute;inset:2px;border-radius:50%;z-index:-1;background:var(--bg)}
+.stmini .av{margin:0}
