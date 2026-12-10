@@ -1987,9 +1987,10 @@ function keysCard(){if(!S.connected)return '';const W=window.CallitWallet,emb=(W
  return `<div class="keyscard"><span class="keysic">${ic('lock',18)}</span><div class="grow"><b>Your wallet, your keys</b><span class="hint">${mine?'Callit never holds your funds. You can export this wallet’s private key and use it in Phantom, Solflare or Backpack any time.':'This is your own wallet. Callit can’t move anything without your approval in your wallet app.'}</span></div>${mine?`<button class="btn sm ghost" data-act="exportkey">Export key</button>`:''}</div>`}
 /* $CALL airdrop: check any wallet, then (signed in) call → share on X → unlock → claim on claim day.
  * Token amounts are what people get; dollar figures are only examples at the reference market cap. */
-const AD={rules:null,rl:0,chk:{w:'',res:null,err:'',busy:false},me:null,ml:0,busy:false};
+const AD={unl:null,ul:0,rules:null,rl:0,chk:{w:'',res:null,err:'',busy:false},me:null,ml:0,busy:false};
 const AD_POOL={community:'Solana community holders',callit:'Callit early community',giveaway:'X giveaways'};
-function adLoad(){if(!AD.rules&&!AD.rl){AD.rl=1;API('/api/airdrop/check').then(j=>{AD.rules=j.rules;if(currentRoute()==='airdrop')render()}).catch(()=>{AD.rl=0})}
+function adLoad(){if(!AD.ul||Date.now()-AD.ul>300000){AD.ul=Date.now();fetch('/api/airdrop/unlock').then(r=>r.ok?r.json():null).then(j=>{if(j&&!j.error){AD.unl=j;if(currentRoute()==='airdrop')render()}}).catch(()=>{})}
+ if(!AD.rules&&!AD.rl){AD.rl=1;API('/api/airdrop/check').then(j=>{AD.rules=j.rules;if(currentRoute()==='airdrop')render()}).catch(()=>{AD.rl=0})}
  if(S.connected&&window.CallitWallet&&(!AD.me||Date.now()-AD.ml>60000)&&!AD.busy){AD.ml=Date.now();API('/api/airdrop/me').then(j=>{AD.me=j;if(currentRoute()==='airdrop')render()}).catch(()=>{})}}
 const adDate=iso=>{const d=new Date(iso);return d.toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'})};
 const adLeft=iso=>{const ms=Date.parse(iso)-Date.now();if(ms<=0)return 'Open now';const d=Math.floor(ms/864e5),h=Math.floor(ms%864e5/36e5);return d?`${d}d ${h}h`:`${h}h ${Math.max(1,Math.floor(ms%36e5/6e4))}m`};
@@ -2030,6 +2031,22 @@ let ADTOKBUSY=0;
 function adWorth(){const m=process.env.NEXT_PUBLIC_CALL_MINT||'';if(!m)return null;const t=T[m];
  if(!t){if(!ADTOKBUSY&&isMintStr(m)){ADTOKBUSY=1;fetchToken(m).then(x=>{if(x){regLive(x);if(currentRoute()==='airdrop')render()}}).catch(()=>{}).finally(()=>{setTimeout(()=>{ADTOKBUSY=0},3e4)})}return null}
  const mc=mcap(t);return mc>0?mc*0.4:null}
+/* Grow to Unlock: the airdrop unlocks in steps as $CALL's 7-day average market cap grows (lib/airdrop/unlock.ts). */
+const adMc=n=>n>=1e6?'$'+(n/1e6).toFixed(n%1e6?2:0).replace(/\.?0+$/,'')+'M':'$'+Math.round(n/1e3)+'K';
+function adMeter(){const u=AD.unl;const st=(u&&u.steps)||[{n:1,mc:625e3,pct:25},{n:2,mc:125e4,pct:25},{n:3,mc:25e5,pct:50}];
+ const top=st[st.length-1].mc,live=!!(u&&u.live),avg=live?u.avgMc:0,fill=live?Math.min(100,avg/top*100):0,un=u?u.unlockedPct||0:0,nx=u&&u.next;
+ const bsDays=(u&&u.rules&&u.rules.backstopDays)||90,bsSpread=(u&&u.rules&&u.rules.backstopSpread)||30;
+ const marks=st.map(s=>`<div class="umk${s.reached?' on':''}" style="left:${Math.min(100,s.mc/top*100)}%"><i></i><b>${adMc(s.mc)}</b><span>${s.reached?'Unlocked':'+'+s.pct+'%'}</span></div>`).join('');
+ const head=!live?`<b class="num">Starts at launch</b><span>The meter goes live when $CALL starts trading.</span>`
+  :nx?`<b class="num">${Math.round(nx.progress*100)}% to step ${nx.n}</b><span>7-day average market cap ${adMc(avg)} · next unlock at ${adMc(nx.mc)} (+${nx.pct}%)</span>`
+  :`<b class="num">Fully unlocked</b><span>Every step reached. 7-day average market cap ${adMc(avg)}.</span>`;
+ const bs=u&&u.backstop&&u.backstop.starts?(u.backstop.pct>0?`Backstop running: ${u.backstop.pct}% released so far, finishing ${adDate(u.backstop.ends)}.`:`Backstop: anything still locked on ${adDate(u.backstop.starts)} unlocks evenly over the next ${bsSpread} days.`)
+  :`Backstop: anything still locked ${bsDays} days after launch unlocks evenly over the next ${bsSpread} days.`;
+ return `<section class="adcard umeter"><div class="uhead"><span class="ptskick">${ic('airdrop',14)} Grow to Unlock</span><div class="upct"><b class="num">${un%1?un.toFixed(1):un}%</b><span>of the airdrop unlocked</span></div></div>
+  <p class="umsg">The 40% unlocks as Callit grows. Every step is set by $CALL’s <b>7-day average</b> market cap, so one pump can’t trigger it.</p>
+  <div class="ustat">${head}</div>
+  <div class="ubar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(fill)}" aria-label="Progress to full unlock"><div class="ufill" style="width:${fill}%"></div>${marks}</div>
+  <ul class="adrules urules"><li>Once a step unlocks, it stays unlocked, even if the price dips after.</li><li>Unlocked tokens become claimable on this page, after the call and share steps below.</li><li>${bs}</li></ul></section>`}
 function adTiers(){const r=AD.rules;if(!r)return '';return `<section class="adcard"><h3>Who gets what</h3><p class="muted">Ranked from the top. The higher your rank, the bigger your allocation.</p>
  ${r.pools.map(p=>`<div class="adpool"><div class="adpool-h"><b>${esc(p.label)}</b><span>${p.pct}% · ${adTok(p.wallets)} wallets</span></div>
  <div class="adtiers">${p.tiers.map((t,i)=>`<div class="adtr"><span class="adtier t${i+1}">Tier ${i+1}</span><span class="grow">${esc(t.ranks)}</span><b class="num">${adTok(t.tokens)} <span class="adusd">CALL</span></b></div>`).join('')}</div></div>`).join('')}
@@ -2038,6 +2055,7 @@ function vAirdrop(){adLoad();const r=AD.rules,c=AD.chk,w=adWorth(),open=CLAIM_AT
  return `<section class="ptshero adhero"><div class="ptsglow" aria-hidden="true"></div><span class="ptskick">${ic('airdrop',14)} $CALL airdrop</span>
   <h2>40% of $CALL goes to the community.</h2><p>No VC, no team allocation, no presale. $CALL launches and trades first. Claims open after.</p>
   <div class="ptsstat"><div><b class="num">${w!=null?fmtUsd(w):'Live at launch'}</b><span>Airdrop worth now</span></div><div><b class="num">400,000,000</b><span>CALL · 40% of supply</span></div><div><b class="num">${open?adDate(CLAIM_AT)+' · '+new Date(CLAIM_AT).toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'}):'Announced at launch'}</b><span>${open?'Claims open in '+adLeft(CLAIM_AT):'Claims open'}</span></div></div></section>
+ ${adMeter()}
  <section class="adcard addist"><h3>Supply distribution</h3><img src="/airdrop/supply.webp" alt="$CALL supply distribution: 20% Season 0 top callers, 10% social trading app users, 10% Solana token communities, 60% public float" loading="lazy" width="1600" height="900"><div class="adlinks"><a class="btn sm primary" href="${AD_DOC}" target="_blank" rel="noopener">${ic('docs',15)} Product &amp; tokenomics doc</a><a class="btn sm ghost" href="#/docs">Callit docs</a></div></section>
  <section class="adcard adcheck"><h3>Check a wallet</h3><div class="adlink"><input id="adw" class="input" placeholder="Solana wallet address" value="${esc(c.w||(S.connected&&S.addr)||'')}" aria-label="Solana wallet address" autocomplete="off" spellcheck="false"><button class="btn primary" data-act="adcheck"${c.busy?' disabled':''}>${c.busy?'Checking…':'Check'}</button></div>${adResult()}</section>
  ${adSteps()}${adSplit()}

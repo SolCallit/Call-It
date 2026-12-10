@@ -1963,3 +1963,23 @@ body{--pg:color-mix(in srgb,var(--text) 5%,var(--bg))}
 .celx{font-size:26px}.celx small{font-size:.65em;font-weight:700;opacity:.75}
 .cstories .cstring::before{animation-delay:var(--sp,0s)}
 .adadm{padding:14px 16px;margin-bottom:12px}.adadm ol{margin:8px 0 0;padding-left:20px;display:grid;gap:6px;font-size:13.5px;line-height:1.45}.adadm code{font-size:12px}
+
+/* Grow to Unlock meter (Airdrop page) */
+.umeter{position:relative;overflow:hidden;background:linear-gradient(160deg,rgba(110,200,255,.09),rgba(124,240,200,.05) 60%,transparent),var(--card,rgba(255,255,255,.03))}
+.umeter .uhead{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.umeter .upct{text-align:right}
+.umeter .upct b{display:block;font-size:34px;font-weight:800;line-height:1;background:linear-gradient(90deg,#6ec8ff,#7cf0c8);-webkit-background-clip:text;background-clip:text;color:transparent}
+.umeter .upct span{font-size:12px;opacity:.7}
+.umeter .umsg{margin:10px 0 12px;line-height:1.5}
+.umeter .ustat{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:16px;background:rgba(255,255,255,.05);margin-bottom:22px}
+.umeter .ustat b{font-size:18px;font-weight:800}
+.umeter .ustat span{font-size:13px;opacity:.75}
+.umeter .ubar{position:relative;height:14px;border-radius:999px;background:rgba(255,255,255,.08);margin:0 34px 58px 8px;box-shadow:inset 0 1px 3px rgba(0,0,0,.35)}
+.umeter .ufill{position:absolute;left:0;top:0;bottom:0;border-radius:999px;background:linear-gradient(90deg,#4aa3ff,#6ec8ff,#7cf0c8);box-shadow:0 0 18px rgba(110,200,255,.55);transition:width .8s cubic-bezier(.2,.8,.2,1)}
+.umeter .umk{position:absolute;top:-5px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:3px;white-space:nowrap}
+.umeter .umk i{width:24px;height:24px;border-radius:50%;background:#0d1b2a;border:3px solid rgba(255,255,255,.28);box-shadow:0 4px 10px rgba(0,0,0,.4)}
+.umeter .umk.on i{background:#7cf0c8;border-color:#e9fff7;box-shadow:0 0 14px rgba(124,240,200,.7)}
+.umeter .umk b{font-size:13px;font-weight:800;margin-top:2px}
+.umeter .umk span{font-size:11px;opacity:.75}
+.umeter .umk.on span{color:#7cf0c8;opacity:1;font-weight:700}
+.umeter .urules{margin-top:0}
