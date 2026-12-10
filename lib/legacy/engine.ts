@@ -3434,10 +3434,16 @@ function topTradeCards(){const list=topTradeList(),key=x=>x.h+'|'+x.t.key,out=li
 const bestX=(k,n)=>Math.max(+k.hi||0,n&&k.entry?n.mc/k.entry:0);
 const fmtX=x=>(x>=10?Math.round(x):x.toFixed(1).replace(/\.0$/,''))+'X';
 /* Top-call circles: this week's calls plus any call that has done 2X or more, best first. One per token. */
-function callStories(){const seen=new Set(),l=calls.filter(k=>visible(k)&&k.t&&!k.sponsored&&nums(k)&&((!k.at||Date.now()-k.at<WEEK)||(+k.hi||0)>=2))
+/* The strip re-renders on every live price tick. Keep its order fixed for 2 minutes so circles don't jump,
+   and play the pop-in animation only the first time it shows. */
+const CSTO={ids:[],at:0,shown:0};
+function callStories(){const seen=new Set();let l=calls.filter(k=>visible(k)&&k.t&&!k.sponsored&&nums(k)&&((!k.at||Date.now()-k.at<WEEK)||(+k.hi||0)>=2))
   .map(k=>{const n=nums(k);return {k,n,x:bestX(k,n)}}).sort((a,b)=>b.x-a.x||b.n.p-a.n.p).filter(x=>!seen.has(x.k.t)&&!!seen.add(x.k.t)).slice(0,20);
  if(!l.length)return '';
- return `<div class="cstories" role="list" aria-label="Top calls">${l.map(({k,n,x},i)=>`<a class="cst ${x>1?'up':'down'}" role="listitem" href="#/post/${k.id}" style="--d:${(i*0.06).toFixed(2)}s" title="@${esc(k.c)} called $${esc(symOf(k.t))}${x>=2?' · did '+fmtX(x):''}"><span class="cstring"><span class="cstin">${tokav(k.t)}</span><span class="cstav">${avatar(k.c)}</span>${x>=2?`<span class="cstx num">${fmtX(x)}</span>`:''}</span><b class="num">${fmtPct((x-1)*100)}</b><span class="cstsym">$${esc(symOf(k.t))}</span></a>`).join('')}</div>`}
+ const ids=l.map(x=>String(x.k.id)),same=ids.length===CSTO.ids.length&&ids.every(i=>CSTO.ids.includes(i));
+ if(same&&Date.now()-CSTO.at<120e3){const pos=new Map(CSTO.ids.map((id,i)=>[id,i]));l=l.sort((a,b)=>pos.get(String(a.k.id))-pos.get(String(b.k.id)))}else{CSTO.ids=ids;CSTO.at=Date.now()}
+ const anim=!CSTO.shown;CSTO.shown=1;
+ return `<div class="cstories${anim?' anim':''}" style="--sp:-${Date.now()%3200}ms" role="list" aria-label="Top calls">${l.map(({k,n,x},i)=>`<a class="cst ${x>1?'up':'down'}" role="listitem" href="#/post/${k.id}" style="--d:${(i*0.06).toFixed(2)}s" title="@${esc(k.c)} called $${esc(symOf(k.t))}${x>=2?' · did '+fmtX(x):''}"><span class="cstring"><span class="cstin">${tokav(k.t)}</span><span class="cstav">${avatar(k.c)}</span>${x>=2?`<span class="cstx num">${fmtX(x)}</span>`:''}</span><b class="num">${fmtPct((x-1)*100)}</b><span class="cstsym">$${esc(symOf(k.t))}</span></a>`).join('')}</div>`}
 /* Tapping a top-call circle: 15 seconds celebrating the call (gain, X, volume it brought in), then the call itself. */
 const CELEB={t:0,el:null};
 function celebrate(id){const k=calls.find(c=>String(c.id)===String(id)),n=k&&nums(k);if(!k||!n){location.hash='#/post/'+id;return}
@@ -3449,8 +3455,8 @@ function celebrate(id){const k=calls.find(c=>String(c.id)===String(id)),n=k&&num
  <div class="celin"><span class="celtag">${ic('crown',14)} ${k.at&&Date.now()-k.at>WEEK?'Top call':'Top call this week'}</span>
  <div class="celring"><span class="celtok">${tokav(k.t)}</span><span class="celav">${avatar(k.c,'md')}</span></div>
  <p class="celwho"><b>@${esc(k.c)}</b> called <b>$${esc(sym)}</b></p>
- <div class="celpct num">${fmtPct((x-1)*100)}</div>
- <div class="celx num">${x>=10?x.toFixed(0):x.toFixed(x>=2?1:2)}<small>X${pk?' at peak':''}</small></div>
+ <div class="celpct num">${x>=10?x.toFixed(0):x.toFixed(x>=2?1:2)}<small>X</small></div>
+ <div class="celx num">${fmtPct((x-1)*100)} <small>gain${pk?' at peak':''}</small></div>
  <div class="celstats"><div><span>Called at</span><b class="num">${fmtUsd(k.entry)}</b></div><div><span>Now</span><b class="num">${fmtUsd(n.mc)}</b></div><div><span>Volume brought in</span><b class="num">${k.brought&&k.brought.usd?`${fmtUsd(k.brought.usd)}<small>${k.brought.buyers} buyer${k.brought.buyers===1?'':'s'}</small>`:'$0'}</b></div></div>
  <div class="celacts"><button class="btn primary lg" data-cel="go">See the call ${ic('chev',16)}</button></div></div>`;
  document.body.appendChild(el);CELEB.el=el;document.addEventListener('keydown',ck);
