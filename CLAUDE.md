@@ -98,6 +98,32 @@ Set `__callitRealAuth` to `false` instead for the signed-out/demo path. Check `p
 
 ---
 
+## Caching and load
+
+Callit sits behind Vercel's CDN. A route is cached at the edge only when it returns `cache-control: public, s-maxage=…`; anything personal must never be.
+
+| What | Where | Cached for |
+| --- | --- | --- |
+| App code, CSS, icons | Vercel CDN | Long-term (hashed files) |
+| Token price / market cap | `/api/market/token/[mint]` | 2s |
+| Trades (own Helius index **merged** with GeckoTerminal) | `/api/market/trades` | 2s |
+| Pairs | `/api/market/pairs/[mint]` | 10s |
+| Market flow (radar) | `/api/market/flow` | 20s |
+| Search | `/api/market/search` | 30s |
+| Risk | `/api/market/risk/[mint]` | 5 min |
+| Holders | `/api/market/holders/[mint]` | 10 min |
+| Feed, signed out | `/api/posts` | 3s at the CDN, `Vary: Authorization` |
+| Feed, signed in | `/api/posts` | Public part shared in server memory for 4s; only your likes/reposts and your own calls' volume are read per request |
+| Uploaded photos/videos | Supabase Storage | Supabase's own CDN |
+
+**Never cached:** wallet, chat, notifications, Status, admin, anything that reads `requireMe`/`maybeMe` and returns per-user data. If you add a per-user field to a cached route, split it out the way `/api/posts` does.
+
+**Polling:** client timers skip work while `document.hidden`. The feed polls every 20s, trades every 1–2s while the Trades tab is open. Don't add a poller that runs in the background.
+
+**Watch on launch days:** Supabase usage (database CPU and connections), Vercel function errors, and Helius rate limits (`[swaps] Helius 429` in logs pauses the trade indexer for 30s; GeckoTerminal still serves trades).
+
+---
+
 ## Design rules
 
 - Round pill buttons, hover lift plus a raised 3D press. "To make a call you press a button."
