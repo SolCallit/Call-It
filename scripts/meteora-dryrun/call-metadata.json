@@ -1,0 +1,8 @@
+{
+  "name": "Callit",
+  "symbol": "CALL",
+  "description": "Call it. Get Paid. Privately. The token of Callit, the crypto social app at callit.buzz. Devnet rehearsal token.",
+  "image": "https://callit.buzz/icon-512.png",
+  "external_url": "https://callit.buzz",
+  "extensions": { "website": "https://callit.buzz", "twitter": "https://x.com/callitdotbuzz" }
+}
