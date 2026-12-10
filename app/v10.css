@@ -1962,3 +1962,4 @@ body{--pg:color-mix(in srgb,var(--text) 5%,var(--bg))}
 .celpct small{font-size:.45em;margin-left:4px;letter-spacing:0}
 .celx{font-size:26px}.celx small{font-size:.65em;font-weight:700;opacity:.75}
 .cstories .cstring::before{animation-delay:var(--sp,0s)}
+.adadm{padding:14px 16px;margin-bottom:12px}.adadm ol{margin:8px 0 0;padding-left:20px;display:grid;gap:6px;font-size:13.5px;line-height:1.45}.adadm code{font-size:12px}

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { json, requireMe, str } from '@/lib/db/me';
 import { allocationsFor } from '@/lib/airdrop/data';
 import { CALL_MINT, xPost } from '@/lib/airdrop/config';
+import { claimUrl } from '@/lib/airdrop/claim';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -65,7 +66,10 @@ export async function POST(req: Request) {
   if (b.action === 'claim') {
     if (!s.steps.unlock) return json({ error: 'Unlock your claim first.' }, 400);
     if (!s.allocations.some((x) => x.open)) return json({ error: 'Claims haven’t opened yet.' }, 400);
-    return json({ error: 'Claiming switches on at launch.' }, 503);
+    // Claims run on Streamflow's airdrop contract: send the user to the claim page for their open pool(s).
+    const links = [...new Set(s.allocations.filter((x) => x.open).map((x) => claimUrl(x.pool)).filter(Boolean))] as string[];
+    if (!links.length) return json({ error: 'Claiming switches on at launch.' }, 503);
+    return json({ ...s, claimUrls: links });
   }
   return json({ error: 'invalid' }, 400);
 }
