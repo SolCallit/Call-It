@@ -1954,3 +1954,5 @@ body{--pg:color-mix(in srgb,var(--text) 5%,var(--bg))}
 .stmini.new::before{background:conic-gradient(from 210deg,#2f6bff,#7cc4ff,#ffffff,#7cc4ff,#2f6bff);animation:cstspin 4s linear infinite}
 .stmini::after{content:"";position:absolute;inset:2px;border-radius:50%;z-index:-1;background:var(--bg)}
 .stmini .av{margin:0}
+/* X badge on top-call circles (only calls that did 2X or more) */
+.cstx{position:absolute;top:-5px;right:-8px;z-index:3;min-width:28px;height:20px;padding:0 6px;border-radius:999px;display:grid;place-items:center;font:900 11px/20px var(--body);color:#04140c;background:linear-gradient(135deg,#3ddc97,#a7f3d0);border:2px solid var(--bg);box-shadow:0 4px 10px -3px rgba(61,220,151,.7);letter-spacing:-.01em;animation:celpop .5s cubic-bezier(.2,1.6,.4,1) calc(var(--d,0s) + .2s) both}

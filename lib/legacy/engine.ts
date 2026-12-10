@@ -3430,22 +3430,27 @@ function topTradeCards(){const list=topTradeList(),key=x=>x.h+'|'+x.t.key,out=li
  <div class="scbody">${tokav(x.t.key)}<div class="grow"><b class="num up">+${fmtUsd(x.pnl)}</b><span class="num">$${esc(x.t.sym)} · <em class="up">${x.x.toFixed(1)}x</em></span></div></div></a>`);
  out.ord=list.map(key).join();RANKS.stt={};list.forEach((x,i)=>RANKS.stt[key(x)]=i);return out}
 /* Top calls as animated story circles: the token in a spinning ring, the caller's face on it, how far it ran since the call. */
-function callStories(){const seen=new Set(),l=calls.filter(k=>visible(k)&&k.t&&!k.sponsored&&(!k.at||Date.now()-k.at<WEEK)&&nums(k)).map(k=>({k,n:nums(k)})).sort((a,b)=>b.n.p-a.n.p).filter(x=>!seen.has(x.k.t)&&!!seen.add(x.k.t)).slice(0,14);
+/* Best X a call has reached: its recorded peak, or where it is now if that's higher. */
+const bestX=(k,n)=>Math.max(+k.hi||0,n&&k.entry?n.mc/k.entry:0);
+const fmtX=x=>(x>=10?Math.round(x):x.toFixed(1).replace(/\.0$/,''))+'X';
+/* Top-call circles: this week's calls plus any call that has done 2X or more, best first. One per token. */
+function callStories(){const seen=new Set(),l=calls.filter(k=>visible(k)&&k.t&&!k.sponsored&&nums(k)&&((!k.at||Date.now()-k.at<WEEK)||(+k.hi||0)>=2))
+  .map(k=>{const n=nums(k);return {k,n,x:bestX(k,n)}}).sort((a,b)=>b.x-a.x||b.n.p-a.n.p).filter(x=>!seen.has(x.k.t)&&!!seen.add(x.k.t)).slice(0,20);
  if(!l.length)return '';
- return `<div class="cstories" role="list" aria-label="Top calls this week">${l.map(({k,n},i)=>`<a class="cst ${n.up?'up':'down'}" role="listitem" href="#/post/${k.id}" style="--d:${(i*0.06).toFixed(2)}s" title="@${esc(k.c)} called $${esc(symOf(k.t))}"><span class="cstring"><span class="cstin">${tokav(k.t)}</span><span class="cstav">${avatar(k.c)}</span></span><b class="num">${fmtPct(n.p)}</b><span class="cstsym">$${esc(symOf(k.t))}</span></a>`).join('')}</div>`}
+ return `<div class="cstories" role="list" aria-label="Top calls">${l.map(({k,n,x},i)=>`<a class="cst ${x>1?'up':'down'}" role="listitem" href="#/post/${k.id}" style="--d:${(i*0.06).toFixed(2)}s" title="@${esc(k.c)} called $${esc(symOf(k.t))}${x>=2?' · did '+fmtX(x):''}"><span class="cstring"><span class="cstin">${tokav(k.t)}</span><span class="cstav">${avatar(k.c)}</span>${x>=2?`<span class="cstx num">${fmtX(x)}</span>`:''}</span><b class="num">${fmtPct((x-1)*100)}</b><span class="cstsym">$${esc(symOf(k.t))}</span></a>`).join('')}</div>`}
 /* Tapping a top-call circle: 15 seconds celebrating the call (gain, X, volume it brought in), then the call itself. */
 const CELEB={t:0,el:null};
 function celebrate(id){const k=calls.find(c=>String(c.id)===String(id)),n=k&&nums(k);if(!k||!n){location.hash='#/post/'+id;return}
- clearTimeout(CELEB.t);if(CELEB.el)CELEB.el.remove();const x=n.mc/k.entry,sym=symOf(k.t),go=()=>{clearTimeout(CELEB.t);if(CELEB.el){CELEB.el.remove();CELEB.el=null}document.removeEventListener('keydown',ck);location.hash='#/post/'+k.id};
+ clearTimeout(CELEB.t);if(CELEB.el)CELEB.el.remove();const x=bestX(k,n),pk=(+k.hi||0)>n.mc/k.entry+.01,sym=symOf(k.t),go=()=>{clearTimeout(CELEB.t);if(CELEB.el){CELEB.el.remove();CELEB.el=null}document.removeEventListener('keydown',ck);location.hash='#/post/'+k.id};
  const ck=e=>{if(e.key==='Escape'||e.key==='Enter')go()};
- const conf=Array.from({length:36},(_,i)=>`<i style="--x:${(Math.random()*100).toFixed(1)}%;--d:${(Math.random()*2.4).toFixed(2)}s;--t:${(2.6+Math.random()*2.4).toFixed(2)}s;--r:${Math.round(Math.random()*360)}deg;--c:${['#7cc4ff','#2f6bff','#ffffff','#3ddc97','#f5b301'][i%5]}"></i>`).join('');
- const el=document.createElement('div');el.className='celeb'+(n.up?'':' down');el.setAttribute('role','dialog');el.setAttribute('aria-label',`@${k.c} called $${sym}`);
- el.innerHTML=`<div class="celconf" aria-hidden="true">${n.up?conf:''}</div><div class="celbar"><b></b></div>
- <div class="celin"><span class="celtag">${ic('crown',14)} Top call this week</span>
+ const confOn=x>1,conf=Array.from({length:36},(_,i)=>`<i style="--x:${(Math.random()*100).toFixed(1)}%;--d:${(Math.random()*2.4).toFixed(2)}s;--t:${(2.6+Math.random()*2.4).toFixed(2)}s;--r:${Math.round(Math.random()*360)}deg;--c:${['#7cc4ff','#2f6bff','#ffffff','#3ddc97','#f5b301'][i%5]}"></i>`).join('');
+ const el=document.createElement('div');el.className='celeb'+(x>1?'':' down');el.setAttribute('role','dialog');el.setAttribute('aria-label',`@${k.c} called $${sym}`);
+ el.innerHTML=`<div class="celconf" aria-hidden="true">${confOn?conf:''}</div><div class="celbar"><b></b></div>
+ <div class="celin"><span class="celtag">${ic('crown',14)} ${k.at&&Date.now()-k.at>WEEK?'Top call':'Top call this week'}</span>
  <div class="celring"><span class="celtok">${tokav(k.t)}</span><span class="celav">${avatar(k.c,'md')}</span></div>
  <p class="celwho"><b>@${esc(k.c)}</b> called <b>$${esc(sym)}</b></p>
- <div class="celpct num">${n.up?'+':''}${fmtPct(n.p).replace(/^\+/,'')}</div>
- <div class="celx num">${x>=10?x.toFixed(0):x.toFixed(x>=2?1:2)}<small>X</small></div>
+ <div class="celpct num">${fmtPct((x-1)*100)}</div>
+ <div class="celx num">${x>=10?x.toFixed(0):x.toFixed(x>=2?1:2)}<small>X${pk?' at peak':''}</small></div>
  <div class="celstats"><div><span>Called at</span><b class="num">${fmtUsd(k.entry)}</b></div><div><span>Now</span><b class="num">${fmtUsd(n.mc)}</b></div><div><span>Volume brought in</span><b class="num">${k.brought&&k.brought.usd?`${fmtUsd(k.brought.usd)}<small>${k.brought.buyers} buyer${k.brought.buyers===1?'':'s'}</small>`:'$0'}</b></div></div>
  <div class="celacts"><button class="btn primary lg" data-cel="go">See the call ${ic('chev',16)}</button></div></div>`;
  document.body.appendChild(el);CELEB.el=el;document.addEventListener('keydown',ck);
