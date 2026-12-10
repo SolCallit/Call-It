@@ -18,14 +18,42 @@ const KINDS = ['meme', 'perps', 'random'];
 
 type Row = Record<string, unknown> & { id: string; profiles: { handle: string; display_name: string | null; avatar_url: string | null } | null };
 
-/**
- * GET /api/posts?kind=meme|perps|random&handle=<h>&tag=<hashtag>&before=<iso>&limit=<n>
- * Public feed. With a token, also returns which posts the caller liked/reposted.
- */
-export async function GET(req: Request) {
-  const db = dbOrNull();
-  if (!db) return json({ posts: [], configured: false });
-  const sp = new URL(req.url).searchParams;
+type Pub = { posts: Record<string, unknown>[]; owners: Record<string, string>; memeIds: string[] };
+
+/* Everything in the feed that's the same for every viewer is built once and shared for a few seconds,
+   so a crowd polling the feed costs one set of database reads, not one per person. Only your own
+   likes/reposts and the volume on your own calls are read per request. */
+const FEED_TTL = 4_000;
+const FEED = new Map<string, { at: number; p: Promise<Pub | { error: string }> }>();
+const pubVol = () => (process.env.NEXT_PUBLIC_CALL_VOLUME || '').trim().toLowerCase() === 'public';
+
+type Db = NonNullable<ReturnType<typeof dbOrNull>>;
+
+async function broughtFor(db: Db, volFor: { id: string; owner: string }[]) {
+  const brought: Record<string, { usd: number; buyers: number; earned: number }> = {};
+  if (!volFor.length) return brought;
+  const ids = volFor.map((r) => r.id), owner = new Map(volFor.map((r) => [r.id, r.owner]));
+  const [{ data: bt }, { data: er }] = await Promise.all([
+    db.from('transactions').select('profile_id, call_ref, usd_value').eq('kind', 'buy').eq('verified', true).in('call_ref', ids).limit(5000),
+    db.from('earnings').select('call_id, usd').in('call_id', ids).limit(5000),
+  ]);
+  const who: Record<string, Set<string>> = {};
+  for (const t of (bt || []) as { profile_id: string; call_ref: string; usd_value: number | null }[]) {
+    if (t.profile_id === owner.get(t.call_ref)) continue; // your own buys never count
+    const b = (brought[t.call_ref] ||= { usd: 0, buyers: 0, earned: 0 });
+    b.usd += Number(t.usd_value) || 0;
+    (who[t.call_ref] ||= new Set()).add(t.profile_id);
+  }
+  for (const e of (er || []) as { call_id: string; usd: number }[]) (brought[e.call_id] ||= { usd: 0, buyers: 0, earned: 0 }).earned += Number(e.usd) || 0;
+  for (const id of Object.keys(brought)) {
+    const b = brought[id];
+    b.buyers = who[id]?.size || 0; b.usd = Math.round(b.usd * 100) / 100; b.earned = Math.round(b.earned * 100) / 100;
+  }
+  for (const id of ids) brought[id] ||= { usd: 0, buyers: 0, earned: 0 };
+  return brought;
+}
+
+async function buildPublic(db: Db, sp: URLSearchParams): Promise<Pub | { error: string }> {
   const kind = sp.get('kind');
   const handle = sp.get('handle');
   const before = sp.get('before');
@@ -55,7 +83,7 @@ export async function GET(req: Request) {
   if (/^([0-9a-f-]{36}|welcome)$/i.test(quoteOf)) q = q.eq('quote_ref', quoteOf);
 
   const { data, error } = await q;
-  if (error) return json({ error: 'db_read', detail: error.message }, 500);
+  if (error) return { error: error.message };
   const rows = (data || []) as Row[];
   const rowIds = rows.map((r) => r.id);
 
@@ -74,15 +102,6 @@ export async function GET(req: Request) {
     // Quote counts (ignored until migration 0009 adds quote_ref).
     const qs = await db.from('posts').select('quote_ref').in('quote_ref', rowIds).is('deleted_at', null);
     if (!qs.error) (qs.data || []).forEach((x: { quote_ref: string }) => counts[x.quote_ref] && counts[x.quote_ref].quotes++);
-  }
-
-  const me = await maybeMe(req);
-  const mine: Record<string, { liked?: boolean; reposted?: boolean }> = {};
-  if (me && rowIds.length) {
-    const { data: r } = await db.from('post_reactions').select('post_ref, kind').eq('profile_id', me.id).in('post_ref', rowIds);
-    (r || []).forEach((x: { post_ref: string; kind: string }) => {
-      mine[x.post_ref] = { ...(mine[x.post_ref] || {}), [x.kind === 'like' ? 'liked' : 'reposted']: true };
-    });
   }
 
   // Did the caller sell after calling? Sum their Callit sells of the token since the call vs what they bought.
@@ -119,31 +138,8 @@ export async function GET(req: Request) {
     }
   }
 
-  // What a call brought in: verified buys by OTHER people through the call's Buy button, and what the caller
-  // earned from them. Only the caller sees this on their own calls (NEXT_PUBLIC_CALL_VOLUME=public shows it to all).
-  const pubVol = (process.env.NEXT_PUBLIC_CALL_VOLUME || '').trim().toLowerCase() === 'public';
-  const brought: Record<string, { usd: number; buyers: number; earned: number }> = {};
-  const volFor = rows.filter((r) => r.kind === 'meme' && (pubVol || (me && r.profile_id === me.id)));
-  if (volFor.length) {
-    const ids = volFor.map((r) => r.id as string), owner = new Map(volFor.map((r) => [r.id as string, r.profile_id as string]));
-    const [{ data: bt }, { data: er }] = await Promise.all([
-      db.from('transactions').select('profile_id, call_ref, usd_value').eq('kind', 'buy').eq('verified', true).in('call_ref', ids).limit(5000),
-      db.from('earnings').select('call_id, usd').in('call_id', ids).limit(5000),
-    ]);
-    const who: Record<string, Set<string>> = {};
-    for (const t of (bt || []) as { profile_id: string; call_ref: string; usd_value: number | null }[]) {
-      if (t.profile_id === owner.get(t.call_ref)) continue; // your own buys never count
-      const b = (brought[t.call_ref] ||= { usd: 0, buyers: 0, earned: 0 });
-      b.usd += Number(t.usd_value) || 0;
-      (who[t.call_ref] ||= new Set()).add(t.profile_id);
-    }
-    for (const e of (er || []) as { call_id: string; usd: number }[]) (brought[e.call_id] ||= { usd: 0, buyers: 0, earned: 0 }).earned += Number(e.usd) || 0;
-    for (const id of Object.keys(brought)) {
-      const b = brought[id];
-      b.buyers = who[id]?.size || 0; b.usd = Math.round(b.usd * 100) / 100; b.earned = Math.round(b.earned * 100) / 100;
-    }
-    for (const id of ids) brought[id] ||= { usd: 0, buyers: 0, earned: 0 };
-  }
+  // What a call brought in. Public only when NEXT_PUBLIC_CALL_VOLUME=public; otherwise added per viewer for their own calls.
+  const brought = pubVol() ? await broughtFor(db, rows.filter((r) => r.kind === 'meme').map((r) => ({ id: r.id, owner: r.profile_id as string }))) : {};
 
   // Follower health, public on every call: how many people bought through the call and how they're doing
   // on average right now (USD-weighted, from the call's rolling-average X vs. the X when each of them bought).
@@ -166,21 +162,66 @@ export async function GET(req: Request) {
     } // migration 0028 not run yet: no follower stats
   }
 
-  const posts = rows.map(({ profiles, profile_id: _p, ...r }) => ({
-    fol: fol[r.id] ?? null,
-    brought: brought[r.id] ?? null,
-    ...r,
-    sold_pct: sold[r.id]?.pct ?? null,
-    sold_at: sold[r.id]?.at ?? null,
-    sold_x: sold[r.id]?.x ?? null,
-    sold_usd: sold[r.id]?.usd ?? null,
-    handle: profiles?.handle,
-    display_name: profiles?.display_name ?? null,
-    avatar_url: profiles?.avatar_url ?? null,
-    ...counts[r.id],
-    ...(mine[r.id] || {}),
-  }));
-  return json({ posts });
+  const owners: Record<string, string> = {};
+  const posts = rows.map(({ profiles, profile_id: _p, ...r }) => {
+    owners[r.id] = _p as string;
+    return {
+      fol: fol[r.id] ?? null,
+      brought: brought[r.id] ?? null,
+      ...r,
+      sold_pct: sold[r.id]?.pct ?? null,
+      sold_at: sold[r.id]?.at ?? null,
+      sold_x: sold[r.id]?.x ?? null,
+      sold_usd: sold[r.id]?.usd ?? null,
+      handle: profiles?.handle,
+      display_name: profiles?.display_name ?? null,
+      avatar_url: profiles?.avatar_url ?? null,
+      ...counts[r.id],
+    };
+  });
+  return { posts, owners, memeIds: rows.filter((r) => r.kind === 'meme').map((r) => r.id) };
+}
+
+/**
+ * GET /api/posts?kind=meme|perps|random&handle=<h>&tag=<hashtag>&before=<iso>&limit=<n>
+ * Public feed. With a token, also returns which posts the caller liked/reposted.
+ */
+export async function GET(req: Request) {
+  const db = dbOrNull();
+  if (!db) return json({ posts: [], configured: false });
+  const sp = new URL(req.url).searchParams;
+  sp.delete('_'); sp.delete('t'); // cache-busters never split the cache
+  const key = [...sp.entries()].sort().map(([k, v]) => k + '=' + v).join('&');
+  const now = Date.now();
+  let hit = FEED.get(key);
+  if (!hit || now - hit.at > FEED_TTL) {
+    hit = { at: now, p: buildPublic(db, sp) };
+    FEED.set(key, hit);
+    hit.p.then((r) => { if ('error' in r) FEED.delete(key); }, () => FEED.delete(key));
+    if (FEED.size > 300) for (const [k, v] of FEED) if (now - v.at > FEED_TTL) FEED.delete(k);
+  }
+  const pub = await hit.p;
+  if ('error' in pub) return json({ error: 'db_read', detail: pub.error }, 500);
+
+  const me = await maybeMe(req);
+  if (!me) return NextResponse.json({ posts: pub.posts }, { headers: { 'cache-control': 'public, s-maxage=3, stale-while-revalidate=10', vary: 'Authorization' } });
+
+  // Your own bits: likes/reposts, and the volume your calls brought in.
+  const rowIds = pub.posts.map((p) => p.id as string);
+  const mine: Record<string, { liked?: boolean; reposted?: boolean }> = {};
+  const myCalls = pubVol() ? [] : pub.memeIds.filter((id) => pub.owners[id] === me.id).map((id) => ({ id, owner: me.id }));
+  const [{ data: r }, brought] = await Promise.all([
+    rowIds.length ? db.from('post_reactions').select('post_ref, kind').eq('profile_id', me.id).in('post_ref', rowIds) : Promise.resolve({ data: [] }),
+    broughtFor(db, myCalls),
+  ]);
+  ((r || []) as { post_ref: string; kind: string }[]).forEach((x) => {
+    mine[x.post_ref] = { ...(mine[x.post_ref] || {}), [x.kind === 'like' ? 'liked' : 'reposted']: true };
+  });
+  const posts = pub.posts.map((p) => {
+    const id = p.id as string, mb = brought[id];
+    return mine[id] || mb ? { ...p, ...(mb ? { brought: mb } : {}), ...(mine[id] || {}) } : p;
+  });
+  return NextResponse.json({ posts }, { headers: { 'cache-control': 'private, no-store', vary: 'Authorization' } });
 }
 
 /** POST /api/posts — create a meme call, perps call or random post. Entries are stamped by the server. */

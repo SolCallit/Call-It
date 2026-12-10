@@ -6,7 +6,7 @@ export const runtime = 'nodejs';
 export const maxDuration = 30;
 
 /** GET /api/market/trades?pool=<pool>&mint=<mint>: the latest buys and sells, newest first.
- *  From Callit's own swap indexer (Helius) when it's up, GeckoTerminal otherwise. */
+ *  Callit's own swap indexer (Helius) merged with GeckoTerminal, so a swap one of them misses still shows. */
 export async function GET(req: Request) {
   const u = new URL(req.url);
   const pool = u.searchParams.get('pool') || '';
@@ -17,12 +17,18 @@ export async function GET(req: Request) {
   const known = (await tokenPools(mint)).some((x) => x.address === live);
   // Indexed pools answer from storage now and sync in the background; a new pool syncs inline once.
   const indexed = known && (await isIndexed(live));
-  const sw = known ? await poolSwaps(live, mint, Date.now() - 864e5, 100, !indexed) : null;
+  // Both sources at once, merged by transaction. Our own index has exact prices but can miss swaps it can't
+  // decode on some pools; GeckoTerminal fills those in. Whichever is down, the other still answers.
+  const [sw, gt] = await Promise.all([
+    known ? poolSwaps(live, mint, Date.now() - 864e5, 100, !indexed) : Promise.resolve(null),
+    recentTrades(pool, mint).catch(() => null),
+  ]);
   if (indexed) after(() => syncPool(live, mint).then(() => undefined));
-  let trades: Trade[] | null = sw?.length
-    ? sw.slice(-100).reverse().map((s) => ({ tx: s.sig, t: s.t, side: s.side, usd: s.usd, px: s.px, who: s.who }))
-    : null;
-  if (!trades) trades = await recentTrades(pool, mint);
-  if (!trades) return NextResponse.json({ error: 'upstream_unavailable', trades: [] }, { status: 502, headers: { 'cache-control': 'no-store' } });
-  return NextResponse.json({ trades, at: Date.now(), src: sw?.length ? 'callit' : 'gt' }, { headers: { 'cache-control': 'public, s-maxage=2, stale-while-revalidate=4' } });
+  const byTx = new Map<string, Trade>();
+  for (const x of gt || []) byTx.set(x.tx, x);
+  for (const s of sw || []) byTx.set(s.sig, { tx: s.sig, t: s.t, side: s.side, usd: s.usd, px: s.px, who: s.who });
+  if (!byTx.size && !sw && !gt) return NextResponse.json({ error: 'upstream_unavailable', trades: [] }, { status: 502, headers: { 'cache-control': 'no-store' } });
+  const trades = [...byTx.values()].sort((x, y) => y.t - x.t).slice(0, 100);
+  const src = sw?.length && gt?.length ? 'callit+gt' : sw?.length ? 'callit' : 'gt';
+  return NextResponse.json({ trades, at: Date.now(), src }, { headers: { 'cache-control': 'public, s-maxage=2, stale-while-revalidate=4' } });
 }

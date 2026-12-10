@@ -1619,7 +1619,7 @@ function trdTick(){const b=document.getElementById('trdbody'),t=T[TRD.key];if(!b
   if(!fresh.length)return;
   const hadRows=TRD.rows.length>0;
   const add=fresh.map(x=>{TRD.seen.add(x.tx);return {...x,mc:x.px&&pNow?mcNow*x.px/pNow:null,fresh:hadRows,seenAt:now}});
-  TRD.rows=[...add,...TRD.rows].slice(0,150);trdPaint()
+  TRD.rows=[...add,...TRD.rows].sort((x,y)=>y.t-x.t).slice(0,150);trdPaint()
  }).catch(()=>{}).finally(()=>{TRD.busy=0;trdAges()})}
 function trdStart(t){if(!t||!t.pool)return;if(TRD.key!==t.key){trdStop();TRD.key=t.key}if(!TRD.timer)TRD.timer=setInterval(trdTick,1000)}
 function trdStop(){if(TRD.timer)clearInterval(TRD.timer);TRD.timer=0;TRD.key='';TRD.rows=[];TRD.seen=new Set();TRD.busy=0;TRD.ok=0}
