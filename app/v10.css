@@ -1983,3 +1983,6 @@ body{--pg:color-mix(in srgb,var(--text) 5%,var(--bg))}
 .umeter .umk span{font-size:11px;opacity:.75}
 .umeter .umk.on span{color:#7cf0c8;opacity:1;font-weight:700}
 .umeter .urules{margin-top:0}
+
+/* Story ring on feed avatars: keep the photo where it was (the ring sits in the gutter) */
+.pav .stmini{margin:-2.5px}

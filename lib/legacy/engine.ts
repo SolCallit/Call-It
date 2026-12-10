@@ -427,11 +427,11 @@ function perpCard(k){const p=k.perp,n=perpNums(k),L=p.side==='long';
  <div class="cr2 num"><div><span>Entry</span><b>${fmtPrice(p.entry)}</b></div><div><span>${n&&n.liqd?'Liquidated':'ROE'}</span><b class="${n?(n.up?'up':'down'):'muted'}" data-roe="${k.id}">${n?fmtPct(n.roe):'—'}</b></div></div></div>`}
 function postPerp(k){const p=k.perp;if(!p.entry)return '';const n=perpNums(k);
  return `<article class="post${k.fresh?' fresh':''}" data-go="#/post/${k.id}" tabindex="0" aria-label="Perps call by ${esc(k.c)} on ${p.m}">
- <a href="#/profile/${k.c}" aria-label="Open @${esc(k.c)}'s profile" class="pav">${avatar(k.c,'md')}</a><div style="min-width:0">${phead(k)}
+ ${pavHTML(k.c)}<div style="min-width:0">${phead(k)}
  ${pbody(k)}${mediaGrid(k.media)}${quoteCard(k.quote)}${perpCard(k)}<div class="pnote">${perpNote(k,n)}</div>
  ${pbar(k,`<span class="pright"><span class="mc num" data-ppx="${p.m}" title="${p.m} mark price">${n?fmtPrice(n.px):'—'}</span></span>`)}</div></article>`}
 function postRandom(k){return `<article class="post${k.fresh?' fresh':''}" data-go="#/post/${k.id}" tabindex="0" aria-label="Post by ${esc(k.c)}">
- <a href="#/profile/${k.c}" aria-label="Open @${esc(k.c)}'s profile" class="pav">${avatar(k.c,'md')}</a><div style="min-width:0">${phead(k)}
+ ${pavHTML(k.c)}<div style="min-width:0">${phead(k)}
  ${k.thesis?`${pbody(k)}`:''}${mediaGrid(k.media)}${quoteCard(k.quote)}${pbar(k)}</div></article>`}
 function perpPanel(k){if(!k.perp.entry)return '<p class="hint">Loading the live price…</p>';const p=k.perp,n=perpNums(k),L=p.side==='long',cls=n?(n.up?'up':'down'):'';
  const prog=p.target&&n?Math.min(100,Math.max(0,(n.px-p.entry)/(p.target-p.entry)*100)):null;
@@ -828,7 +828,7 @@ const sinceBuy=k=>{const n=k.buy&&nums(k);return n?` <span class="sbk">·&nbsp;S
 function post(k){if(k.kind==='random')return postRandom(k);if(k.kind==='perps')return postPerp(k);const t=T[k.t];if(!t)return '';const p=perf(k),r=rankOf(k.c);
  const right=p===null?`<div class="cr"><b>Soon</b><span>Launches ${esc(t.prelaunch)}</span></div>`:mkt(k);
  return `<article class="post${k.fresh?' fresh':''}" data-go="#/post/${k.id}" tabindex="0" aria-label="Call by ${esc(k.c)} on $${t.sym}">
- <a href="#/profile/${k.c}" aria-label="Open @${esc(k.c)}'s profile" class="pav">${avatar(k.c,'md')}</a>
+ ${pavHTML(k.c)}
  <div style="min-width:0">
   <div class="phead">${who(k.c)}${r&&!k.sponsored?`<span class="rk">#${r}</span>`:''}${k.sponsored?'<span class="tag">Sponsored</span>':''}${k.src==='telegram'?tgChip(k):''}${k.c!==S.me?`<button class="fchip${S.following.has(k.c)?' on':''}" data-act="follow" data-h="${k.c}" aria-label="${S.following.has(k.c)?'Following':'Follow'} ${esc(k.c)}">${S.following.has(k.c)?ic('check',12)+'<span>Following</span>':'+<span>Follow</span>'}</button>`:''}${edTag(k)}<time>${k.ago==='now'?'now':k.ago+' ago'}</time>${k.sponsored?'':moreBtn(k)}</div>
   ${pbody(k)}${mediaGrid(k.media)}${quoteCard(k.quote)}
@@ -905,7 +905,7 @@ document.addEventListener('focusout',e=>{const box=e.target.closest&&e.target.cl
 /* ---------- views ---------- */
 function homeTabs(){return catBar()+`<div class="tabs" role="tablist">${[['foryou','For you'],['following','Following'],['community','Community'],['watchlist','Watchlist']].map(([k,l])=>`<button role="tab" aria-selected="${S.tab===k}" class="${S.tab===k?'on':''}" data-act="tab" data-f="${k}">${l}</button>`).join('')}</div>`}
 function skelPosts(n=3,label='Loading'){return `<div aria-busy="true">${Array.from({length:n},()=>`<div class="post pskel" aria-hidden="true"><span class="av md"></span><div><i></i><i></i><i></i><b></b></div></div>`).join('')}<p class="sr-only" role="status">${label}</p></div>`}
-function vHome(){let list=calls.filter(k=>visible(k)&&(S.cat==='all'||catOf(k)===S.cat)),empty=catEmpty();
+function vHome(){loadStatus();let list=calls.filter(k=>visible(k)&&(S.cat==='all'||catOf(k)===S.cat)),empty=catEmpty();
  if(S.cat==='perps'&&S.tab!=='community')return homeTabs()+perpsLocked();
  if(S.tab==='community')return homeTabs()+vCommunity();
  if(S.live==='wait')return homeTabs()+`<div id="feed" aria-busy="true">${Array.from({length:4},()=>`<div class="post pskel" aria-hidden="true"><span class="av md"></span><div><i></i><i></i><i></i><b></b></div></div>`).join('')}<p class="sr-only" role="status">Loading live calls</p></div>`;
@@ -3959,10 +3959,13 @@ const STA={d:null,busy:0,at:0,pending:0};
 const ST_BG=[['#0b1f4d','#2f6bff'],['#1b1446','#7c3aed'],['#06363a','#14b8a6'],['#4a1408','#f97316'],['#2a0f3d','#ec4899'],['#062a17','#22c55e'],['#0f172a','#475569'],['#3d2304','#eab308'],['#16154a','#06b6d4'],['#3b0a1e','#f43f5e'],['#082c47','#38bdf8'],['#111827','#f59e0b']];
 const stBg=i=>{const [a,b]=ST_BG[i]||ST_BG[0];return `radial-gradient(120% 90% at 85% 0%,${b}cc,transparent 60%),linear-gradient(160deg,${a},${b})`};
 /* Any avatar with a live status gets the ring; tapping it opens the status. */
+/* Feed avatars: a user with a live status gets the story ring (tap = view status); otherwise the photo opens the profile. */
+const pavHTML=h=>{const sp=(STA.d||[]).find(p=>p.handle===h);return sp?`<span class="pav" data-pav="${esc(h)}">${stRing(h,'md')}</span>`:`<a href="#/profile/${h}" aria-label="Open @${esc(h)}'s profile" class="pav" data-pav="${esc(h)}">${avatar(h,'md')}</a>`};
 const stRing=(h,cls='')=>{const sp=(STA.d||[]).find(p=>p.handle===h),a=avatar(h,cls);return sp?`<button type="button" class="stmini${sp.unseen?' new':''}" data-cx="stview" data-f="${esc(h)}" aria-label="View @${esc(h)}’s status">${a}</button>`:a};
 const stAv=(p,cls='')=>p.avatar?`<span class="av ${cls}" style="background:#0B1B27 url(${esc(p.avatar)}) center/cover" role="img" aria-label="${esc(p.handle)}"></span>`:avatar(p.handle,cls);
 function loadStatus(force){if(STA.busy||(!force&&STA.d&&Date.now()-STA.at<45e3))return;STA.busy=1;
  const first=!STA.d,had=JSON.stringify((STA.d||[]).map(p=>p.handle+p.unseen));API('/api/status').then(j=>{STA.d=j.people||[];STA.pending=!!j.pending;STA.at=Date.now()}).catch(()=>{STA.d=STA.d||[]}).finally(()=>{STA.busy=0;document.querySelectorAll('.ststrip').forEach(el=>{el.outerHTML=statusStrip()});
+  if(first||had!==JSON.stringify((STA.d||[]).map(p=>p.handle+p.unseen)))document.querySelectorAll('[data-pav]').forEach(el=>{el.outerHTML=pavHTML(el.dataset.pav)});
   if((first||had!==JSON.stringify(STA.d.map(p=>p.handle+p.unseen)))&&['profile','you','callerboard'].includes(currentRoute())&&!STV.el&&!document.querySelector('#modal .modal'))render()})}
 function statusStrip(){loadStatus();const L=STA.d,mine=L&&L.find(p=>p.mine),others=(L||[]).filter(p=>!p.mine);
  const me=S.connected&&S.me?avatar(S.me,'stavi'):`<span class="av stavi stnone">${ic('profile',22)}</span>`;
