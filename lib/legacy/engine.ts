@@ -3916,7 +3916,7 @@ function stShow(){const L=STA.d||[],g=L[STV.p],x=g&&g.items[STV.i];if(!x)return 
  const dur=x.kind==='image'?6500:Math.min(9000,4200+(x.body||'').length*30),t=x.mint&&T[x.mint];
  const tok=x.mint?`<a class="sttok" href="#/token/${esc(x.mint)}" data-sv="go">${t?tokav(x.mint):`<span class="tokav">${ic('promote',16)}</span>`}<span class="grow"><b>${t?'$'+esc(t.sym):esc(x.mint.slice(0,4)+'…'+x.mint.slice(-4))}</b>${t?`<span class="num">${fmtUsd(mcap(t))}</span>`:''}</span><span class="btn sm primary">Trade</span></a>`:'';
  const html=`<div class="stvbars">${g.items.map((y,k)=>`<i><b class="${k<STV.i?'done':k===STV.i?'run':''}" style="--dur:${dur}ms"></b></i>`).join('')}</div>
- <header class="stvh">${stAv(g,'sm')}<div class="grow"><b>${esc(g.mine?'My status':g.name||g.handle)}</b><span>@${esc(g.handle)} · ${esc(agoMs(Date.parse(x.at)))}</span></div>
+ <header class="stvh">${stAv(g,'sm')}<div class="grow"><b>${esc(g.mine?'My status':g.name||g.handle)}</b><span>@${esc(g.handle)} · ${esc(agoMs(Date.parse(x.at)))}${x.priv?` · ${ic('lock',11)} Followers`:''}</span></div>
  ${g.mine?`<button class="stvb${STV.del?' warn':''}" data-sv="del" aria-label="Delete">${ic('trash',19)}${STV.del?'<span>Tap again</span>':''}</button>`:''}<button class="stvb" data-sv="x" aria-label="Close">${ic('x',22)}</button></header>
  <div class="stvbody ${x.kind}" style="${x.kind==='text'?`background:${stBg(x.bg)}`:''}">${x.kind==='image'?`<img src="${esc(x.media)}" alt="">${x.body?`<p class="stvcap">${esc(x.body)}</p>`:''}`:`<p class="stvtxt${(x.body||'').length>90?' long':''}">${esc(x.body||'')}</p>`}
  <button class="stvnav l" data-sv="prev" aria-label="Previous"></button><button class="stvnav r" data-sv="next" aria-label="Next"></button></div>
@@ -3935,17 +3935,20 @@ function stShow(){const L=STA.d||[],g=L[STV.p],x=g&&g.items[STV.i];if(!x)return 
     API('/api/status',{body:{action:'delete',id:y.id}}).then(()=>{G.items.splice(STV.i,1);if(!G.items.length){STA.d.splice(STV.p,1);stClose()}else{STV.i=Math.min(STV.i,G.items.length-1);STV.del=0;stShow()}toast('Status deleted')}).catch(er=>toast(er.message||'Couldn’t delete'))}})}
  STV.el.innerHTML=html;STV.el.setAttribute('aria-label',`Status from @${g.handle}`);STV.left=dur;STV.start=Date.now();STV.t=setTimeout(()=>stStep(1),dur)}
 /* New status: write on a colour or pick a photo, tag a token if you want. */
-function stNew(){if(!S.connected)return connectModal(stNew);const D={mode:'text',bg:Math.floor(Math.random()*ST_BG.length),img:null};
- modal('New status','Everyone on Callit can see it for 24 hours.',`<div class="stn" data-m="text">
+function stNew(){if(!S.connected)return connectModal(stNew);let aud='everyone';try{aud=localStorage.getItem('callit.staud')==='followers'?'followers':'everyone'}catch(_){}const D={mode:'text',bg:Math.floor(Math.random()*ST_BG.length),img:null,aud};
+ modal('New status','Gone in 24 hours.',`<div class="stn" data-m="text">
  <div class="tgl vseg" id="stm" style="--i:0;--n:2" role="tablist" aria-label="Status type"><button type="button" role="tab" class="on" aria-selected="true" data-m="text">${ic('pen',14)}<span>Text</span></button><button type="button" role="tab" aria-selected="false" data-m="image">${ic('image',14)}<span>Photo</span></button></div>
  <div class="stnprev" id="stp" style="background:${stBg(D.bg)}"><textarea id="stt" maxlength="280" placeholder="What are you calling today?"></textarea>
   <label class="stnpick" id="stpk">${ic('camera',26)}<b>Pick a photo</b><span>JPG, PNG or WebP</span><input type="file" accept="image/*" hidden id="stf"></label><img id="sti" alt="" hidden></div>
  <div class="stnbg" id="stb" role="radiogroup" aria-label="Background">${ST_BG.map((c,i)=>`<button type="button" role="radio" aria-checked="${i===D.bg}" class="${i===D.bg?'on':''}" data-b="${i}" style="background:${stBg(i)}" aria-label="Colour ${i+1}"></button>`).join('')}</div>
  <input class="input stncap" id="stc" maxlength="200" placeholder="Add a caption (optional)">
  <div class="field stntok"><label for="stk">${ic('promote',14)} Tag a token <span class="hint" style="float:right">Optional · paste a CA</span></label><input class="input" id="stk" placeholder="Contract address" autocomplete="off"></div>
+ <div class="field stnaud"><label>Who can see it</label><div class="tgl vseg" id="sta" style="--i:${D.aud==='followers'?1:0};--n:2" role="tablist" aria-label="Who can see it"><button type="button" role="tab" class="${D.aud==='everyone'?'on':''}" aria-selected="${D.aud==='everyone'}" data-a="everyone">${ic('globe',14)}<span>Public</span></button><button type="button" role="tab" class="${D.aud==='followers'?'on':''}" aria-selected="${D.aud==='followers'}" data-a="followers">${ic('lock',14)}<span>Private</span></button></div><p class="hint" id="stah"></p></div>
  <div class="err" id="ste"></div><button class="btn primary block" id="sto">${ic('send',16)} Post status</button></div>`,
  m=>{const wrap=$('.stn',m),seg=$('#stm',m),prev=$('#stp',m),img=$('#sti',m),f=$('#stf',m),go=$('#sto',m),err=$('#ste',m);
   seg.onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;D.mode=b.dataset.m;wrap.dataset.m=D.mode;seg.style.setProperty('--i',D.mode==='image'?1:0);seg.querySelectorAll('[data-m]').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-selected',x===b)})};
+  const ah=()=>{$('#stah',m).textContent=D.aud==='followers'?'Only people who follow you can see it.':'Anyone on Callit can see it.'};ah();
+  $('#sta',m).onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;D.aud=b.dataset.a;try{localStorage.setItem('callit.staud',D.aud)}catch(_){}const g=$('#sta',m);g.style.setProperty('--i',D.aud==='followers'?1:0);g.querySelectorAll('[data-a]').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-selected',x===b)});ah()};
   $('#stb',m).onclick=e=>{const b=e.target.closest('[data-b]');if(!b)return;D.bg=+b.dataset.b;prev.style.background=stBg(D.bg);$('#stb',m).querySelectorAll('[data-b]').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-checked',x===b)})};
   f.onchange=()=>{const file=f.files&&f.files[0];if(!file)return;const rd=new FileReader();rd.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,1440/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);D.img=c.toDataURL('image/jpeg',.86);img.src=D.img;img.hidden=false;wrap.classList.add('hasimg')};im.src=rd.result};rd.readAsDataURL(file)};
   go.onclick=async()=>{err.textContent='';const txt=$('#stt',m).value.trim(),cap=$('#stc',m).value.trim(),mint=$('#stk',m).value.trim();
@@ -3953,7 +3956,7 @@ function stNew(){if(!S.connected)return connectModal(stNew);const D={mode:'text'
    if(mint&&!isMintStr(mint)){err.textContent='That doesn’t look like a contract address.';return}
    go.disabled=true;go.textContent='Posting…';
    try{let media=null;if(D.mode==='image'){media=(await API('/api/media',{body:{data:D.img,kind:'post'}})).url}
-    await API('/api/status',{body:{action:'create',kind:D.mode,body:D.mode==='text'?txt:cap,media,bg:D.bg,mint:mint||undefined}});
+    await API('/api/status',{body:{action:'create',kind:D.mode,body:D.mode==='text'?txt:cap,media,bg:D.bg,mint:mint||undefined,audience:D.aud}});
     closeModal();toast('Status posted');loadStatus(true)}
    catch(e){const er=String(e&&e.message||e);err.textContent=/0040/.test(er)?'Status switches on after the database update. Try again in a bit.':er;go.disabled=false;go.innerHTML=`${ic('send',16)} Post status`}}})}
 function loadChan(){if(CH.cbusy)return;CH.cbusy=1;const q=CH.cq;

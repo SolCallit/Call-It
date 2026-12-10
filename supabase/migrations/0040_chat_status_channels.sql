@@ -15,6 +15,8 @@ create table if not exists public.statuses (
   media_url   text,
   bg          smallint not null default 0 check (bg between 0 and 11),
   mint        text,
+  -- 'everyone' = anyone on Callit; 'followers' = only people who follow the poster.
+  audience    text not null default 'everyone' check (audience in ('everyone', 'followers')),
   created_at  timestamptz not null default now(),
   expires_at  timestamptz not null default now() + interval '24 hours'
 );

@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 const nocache = { headers: { 'cache-control': 'no-store' } };
 const missing = (m?: string) => !!m && /statuses|status_views|does not exist|schema cache/i.test(m);
 
-type Row = { id: string; profile_id: string; kind: 'text' | 'image'; body: string | null; media_url: string | null; bg: number; mint: string | null; created_at: string;
+type Row = { id: string; profile_id: string; kind: 'text' | 'image'; body: string | null; media_url: string | null; bg: number; mint: string | null; audience: string; created_at: string;
   profiles: { handle: string; display_name: string | null; avatar_url: string | null } | null };
 
 /**
@@ -20,20 +20,20 @@ export async function GET(req: Request) {
   if (!db) return json({ people: [] });
   const me = await maybeMe(req);
   const { data, error } = await db.from('statuses')
-    .select('id, profile_id, kind, body, media_url, bg, mint, created_at, profiles(handle, display_name, avatar_url)')
+    .select('id, profile_id, kind, body, media_url, bg, mint, audience, created_at, profiles(handle, display_name, avatar_url)')
     .gt('expires_at', new Date().toISOString()).order('created_at', { ascending: true }).limit(400);
   if (error) return missing(error.message) ? NextResponse.json({ people: [], pending: true }, nocache) : json({ error: 'db_read', detail: error.message }, 500);
-  const rows = ((data || []) as unknown as Row[]).filter((r) => r.profiles);
-  const ids = rows.map((r) => r.id);
-
   const seen = new Set<string>(), follows = new Set<string>(), views: Record<string, number> = {};
+  if (me) {
+    const { data: f } = await db.from('follows').select('target_handle').eq('profile_id', me.id);
+    for (const x of f || []) follows.add(String(x.target_handle).toLowerCase());
+  }
+  // Private statuses: only the poster and people who follow them.
+  const rows = ((data || []) as unknown as Row[]).filter((r) => r.profiles && (r.audience !== 'followers' || (me && (r.profile_id === me.id || follows.has(r.profiles.handle.toLowerCase())))));
+  const ids = rows.map((r) => r.id);
   if (me && ids.length) {
-    const [v, f] = await Promise.all([
-      db.from('status_views').select('status_id').eq('profile_id', me.id).in('status_id', ids),
-      db.from('follows').select('target_handle').eq('profile_id', me.id),
-    ]);
-    for (const x of v.data || []) seen.add(x.status_id as string);
-    for (const x of f.data || []) follows.add(String(x.target_handle).toLowerCase());
+    const { data: v } = await db.from('status_views').select('status_id').eq('profile_id', me.id).in('status_id', ids);
+    for (const x of v || []) seen.add(x.status_id as string);
     const mine = rows.filter((r) => r.profile_id === me.id).map((r) => r.id);
     if (mine.length) {
       const { data: vc } = await db.from('status_views').select('status_id').in('status_id', mine).neq('profile_id', me.id);
@@ -49,7 +49,7 @@ export async function GET(req: Request) {
     const s = seen.has(r.id) || g.mine;
     if (!s) g.unseen++;
     g.last = r.created_at;
-    g.items.push({ id: r.id, kind: r.kind, body: r.body, media: r.media_url, bg: r.bg, mint: r.mint, at: r.created_at, seen: s, ...(g.mine ? { views: views[r.id] || 0 } : {}) });
+    g.items.push({ id: r.id, kind: r.kind, body: r.body, media: r.media_url, bg: r.bg, mint: r.mint, priv: r.audience === 'followers', at: r.created_at, seen: s, ...(g.mine ? { views: views[r.id] || 0 } : {}) });
   }
   const people = [...by.values()].sort((a, b) =>
     Number(b.mine) - Number(a.mine) || Number(b.unseen > 0) - Number(a.unseen > 0) || Number(b.follow) - Number(a.follow) || b.last.localeCompare(a.last));
@@ -58,7 +58,7 @@ export async function GET(req: Request) {
 
 /**
  * POST /api/status
- *  { action:'create', kind:'text'|'image', body?, media?, bg?, mint? }  → { id }
+ *  { action:'create', kind:'text'|'image', body?, media?, bg?, mint?, audience?:'everyone'|'followers' }  → { id }
  *  { action:'view', ids:[...] }                                        mark seen
  *  { action:'delete', id }                                             remove your own
  */
@@ -95,7 +95,7 @@ export async function POST(req: Request) {
   const { count } = await db.from('statuses').select('id', { count: 'exact', head: true }).eq('profile_id', me.id).gt('expires_at', new Date().toISOString());
   if ((count || 0) >= 30) return json({ error: 'You have 30 live statuses. Let some expire first.' }, 429);
   const { data, error } = await db.from('statuses')
-    .insert({ profile_id: me.id, kind, body, media_url: media as string | null, bg, mint: isMint(b.mint) ? b.mint : null })
+    .insert({ profile_id: me.id, kind, body, media_url: media as string | null, bg, mint: isMint(b.mint) ? b.mint : null, audience: b.audience === 'followers' ? 'followers' : 'everyone' })
     .select('id').single();
   if (error) return json({ error: missing(error.message) ? 'run_migration_0040' : 'db_write', detail: error.message }, missing(error.message) ? 503 : 500);
   return json({ id: data.id });

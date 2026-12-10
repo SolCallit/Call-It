@@ -1905,3 +1905,4 @@ body{--pg:color-mix(in srgb,var(--text) 5%,var(--bg))}
 .sidep[data-k="you"],.sidep[data-k="you"] .sideb{min-width:0;contain:inline-size}
 .sidewal{min-width:0;overflow-x:hidden}
 .sidewal .wcbody,.sidewal .pboard{min-width:0;max-width:100%}
+.stnaud{margin-top:12px}.stnaud .tgl{width:100%}.stnaud .hint{margin:6px 2px 0;font-size:12.5px}
