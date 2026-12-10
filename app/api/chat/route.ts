@@ -17,7 +17,7 @@ type InboxRow = {
 };
 
 // Communities: public groups are 'crypto' or 'general' (non-crypto). Older ones without a category count as crypto.
-const catOf = (c: ChatRow) => (c.category === 'general' ? 'general' : 'crypto');
+const catOf = (c: ChatRow) => (c.category === 'channel' ? 'channel' : c.category === 'general' ? 'general' : 'crypto');
 const pub = (c: ChatRow) => ({ id: c.id, kind: c.kind, title: c.title, about: c.about, avatar: c.avatar_url, mint: c.mint, members: c.member_count, lastAt: c.last_at, invite: c.kind === 'public' ? c.invite_code : null, category: catOf(c) });
 
 /**
@@ -41,7 +41,9 @@ export async function GET(req: Request) {
       return NextResponse.json({ group: { ...pub(c), kind: c.kind, invite: null } }, nocache);
     }
     const term = (sp.get('q') || '').replace(/[^A-Za-z0-9_ $]/g, '').trim().slice(0, 30);
+    // ?type=channel lists channels; otherwise groups only.
     let q = db.from('chats').select(CHAT_COLS).eq('kind', 'public');
+    q = sp.get('type') === 'channel' ? q.eq('category', 'channel') : q.or('category.is.null,category.neq.channel');
     if (term.length >= 2) q = q.ilike('title', `%${term}%`);
     const { data, error } = await q.order('member_count', { ascending: false }).order('last_at', { ascending: false }).limit(40);
     if (error) return json({ error: 'db_read', detail: error.message }, 500);
@@ -62,8 +64,15 @@ export async function GET(req: Request) {
     return NextResponse.json({ unread: n, ring: ringTopic(me.id) }, nocache);
   }
 
+  // Which of your public rooms are channels (migration 0040). Older databases: none are.
+  const cat: Record<string, string> = {};
+  const pubIds = rows.filter((r) => r.kind === 'public').map((r) => r.id);
+  if (pubIds.length) {
+    const { data: cs } = await db.from('chats').select('id, category').in('id', pubIds);
+    for (const c of (cs || []) as { id: string; category: string | null }[]) if (c.category) cat[c.id] = c.category;
+  }
   const chats = rows.map((r) => ({
-    id: r.id, kind: r.kind, title: r.title, about: r.about, avatar: r.avatar_url, mint: r.mint, invite: r.invite_code,
+    id: r.id, kind: r.kind, channel: cat[r.id] === 'channel', title: r.title, about: r.about, avatar: r.avatar_url, mint: r.mint, invite: r.invite_code,
     role: r.role, muted: r.muted, members: r.member_count, unread: r.unread,
     peer: r.peer_handle ? { handle: r.peer_handle, name: r.peer_name, avatar: r.peer_avatar } : null,
     last: r.last_id
@@ -119,7 +128,9 @@ export async function POST(req: Request) {
   }
 
   if (a === 'create') {
-    const kind = b.kind === 'public' ? 'public' : b.kind === 'private' ? 'private' : null;
+    // A channel is a public room where only the owner and admins post.
+    const channel = b.kind === 'channel';
+    const kind = b.kind === 'public' || channel ? 'public' : b.kind === 'private' ? 'private' : null;
     const title = str(b.title, 48);
     if (!kind) return json({ error: 'invalid_kind' }, 400);
     if (!title) return json({ error: 'title_required' }, 400);
@@ -129,8 +140,10 @@ export async function POST(req: Request) {
     const { count } = await db.from('chats').select('id', { count: 'exact', head: true }).eq('owner_id', me.id).neq('kind', 'dm').gte('created_at', since);
     if ((count || 0) >= 5) return json({ error: 'too_many_groups' }, 429);
     const row: Record<string, unknown> = { kind, title, about: str(b.about, 160) || null, mint: isMint(b.mint) ? b.mint : null, owner_id: me.id, invite_code: newInvite() };
-    if (kind === 'public') row.category = b.category === 'general' ? 'general' : 'crypto';
+    if (kind === 'public') row.category = channel ? 'channel' : b.category === 'general' ? 'general' : 'crypto';
+    if (channel) row.admins_only = true;
     let ins = await db.from('chats').insert(row).select('id, invite_code').single();
+    if (ins.error && channel) return json({ error: /category|admins_only/.test(ins.error.message) ? 'run_migration_0040' : 'db_write', detail: ins.error.message }, ins.error && /category|admins_only/.test(ins.error.message) ? 503 : 500);
     // Migration 0030 not run yet: still create the community, just without its category.
     if (ins.error && /category/.test(ins.error.message)) { delete row.category; ins = await db.from('chats').insert(row).select('id, invite_code').single(); }
     if (ins.error) return json({ error: 'db_write', detail: ins.error.message }, 500);
@@ -141,7 +154,7 @@ export async function POST(req: Request) {
       const { data: ps } = await db.from('profiles').select('id, handle').in('handle', handles);
       for (const p of ps || []) if (p.id !== me.id) await addMember(db, id, p.id as string);
     }
-    await systemMsg(db, id, `@${me.handle} started ${kind === 'public' ? 'this public group' : 'this private group'}`);
+    await systemMsg(db, id, `@${me.handle} started ${channel ? 'this channel' : kind === 'public' ? 'this public group' : 'this private group'}`);
     return json({ id, invite: ins.data.invite_code });
   }
 
@@ -219,7 +232,7 @@ export async function POST(req: Request) {
       if (!ownMediaUrl(b.avatar) || /tenor|giphy/.test(String(b.avatar))) return json({ error: 'bad_image' }, 400);
       patch.avatar_url = b.avatar as string; said.push('changed the group photo');
     }
-    if (typeof b.adminsOnly === 'boolean' && b.adminsOnly !== !!c.admins_only) {
+    if (typeof b.adminsOnly === 'boolean' && b.adminsOnly !== !!c.admins_only && c.category !== 'channel') {
       patch.admins_only = b.adminsOnly; said.push(b.adminsOnly ? 'set the group so only admins can send messages' : 'let everyone send messages');
     }
     if (!Object.keys(patch).length) return json({ ok: true });

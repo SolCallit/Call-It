@@ -71,7 +71,7 @@ export async function GET(req: Request) {
     const boss = mem?.role === 'owner' || mem?.role === 'admin';
     out.chat = {
       id: c.id, kind: c.kind, title: c.title, about: c.about, avatar: c.avatar_url, mint: c.mint, members: c.member_count,
-      invite: c.kind === 'public' || boss ? c.invite_code : null, role: mem?.role || null, muted: !!mem?.muted, adminsOnly: !!c.admins_only,
+      invite: c.kind === 'public' || boss ? c.invite_code : null, role: mem?.role || null, muted: !!mem?.muted, adminsOnly: !!c.admins_only || c.category === 'channel', channel: c.category === 'channel',
       peer: c.kind === 'dm' ? members.find((m) => m.handle !== me?.handle) || null : null,
     };
     out.people = members;
@@ -99,7 +99,7 @@ export async function POST(req: Request) {
     mem = { role: 'member', muted: false, last_read_id: 0 };
   }
 
-  if (c.admins_only && c.kind !== 'dm' && mem.role !== 'owner' && mem.role !== 'admin') return json({ error: 'admins_only' }, 403);
+  if ((c.admins_only || c.category === 'channel') && c.kind !== 'dm' && mem.role !== 'owner' && mem.role !== 'admin') return json({ error: 'admins_only' }, 403);
 
   const isPublic = c.kind === 'public';
   if (isPublic) {
@@ -134,12 +134,12 @@ export async function POST(req: Request) {
 
   // Phone pop-ups: everyone in a DM or private group, and anyone @mentioned in a public group. A failed push never fails the send.
   // Awaited because serverless functions can stop as soon as the response is sent.
-  await notify(c.kind, c.id, c.title, me, body).catch((e) => console.warn('[chat] push', e?.message));
+  await notify(c.category === 'channel' ? 'channel' : c.kind, c.id, c.title, me, body).catch((e) => console.warn('[chat] push', e?.message));
   return json({ message });
 
   async function notify(kind: string, chatId: string, title: string | null, from: { id: string; handle: string }, text: string) {
     let ids: string[] = [];
-    if (kind === 'dm' || kind === 'private') { // DMs and private groups ping every member; public groups only @mentions
+    if (kind === 'dm' || kind === 'private' || kind === 'channel') { // DMs, private groups and channels ping every member; public groups only @mentions
       const { data } = await db.from('chat_members').select('profile_id').eq('chat_id', chatId).eq('muted', false).neq('profile_id', from.id);
       ids = (data || []).map((r) => r.profile_id as string).slice(0, 100);
     } else {
@@ -158,7 +158,7 @@ export async function POST(req: Request) {
       .replace(/\[\[file:[^|\]]+\|?([^\]]*)\]\]/g, (_, n) => '📎 ' + (n || 'File')).trim();
     const preview = plain.length > 90 ? plain.slice(0, 87) + '…' : plain;
     await pushTo(db, ids, {
-      title: kind === 'dm' ? `@${from.handle}` : `@${from.handle} in ${title || 'a group'}`,
+      title: kind === 'dm' ? `@${from.handle}` : kind === 'channel' ? `${title || 'Channel'}` : `@${from.handle} in ${title || 'a group'}`,
       body: preview,
       link: `#/messages/c-${chatId}`,
       tag: 'chat-' + chatId,

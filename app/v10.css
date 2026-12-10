@@ -1775,3 +1775,133 @@ body{--pg:color-mix(in srgb,var(--text) 5%,var(--bg))}
   body.sides .sidel>.sidep,body.sides .rail>.sidep{background:var(--bg);border:1px solid var(--line);border-bottom:0;border-radius:18px 18px 0 0;overflow:clip}
   body.sides .sidel,body.sides .rail{background:transparent}
 }
+
+/* ---------- Chart panel: Swap / Calls / Holders / Trades / Info tabs.
+   The tabs stick to the top of the panel itself, not 64px down the page (that's what made them float over the content). ---------- */
+.bpchrest .bpchtabs{position:sticky;top:0;z-index:3;margin:0 0 10px;padding:6px 2px;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--bg);backdrop-filter:none;-webkit-backdrop-filter:none;border-radius:0 0 14px 14px;box-shadow:0 10px 14px -14px rgba(0,0,0,.6)}
+.bpchrest .bpchtabs button{padding:9px 2px;font-size:12.5px;gap:5px;min-width:0}
+.bpchrest .bpchtabs button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bpchrest .bpchtabs button.on::after{bottom:-5px}
+.bpchrest .bpchsw{margin:0}
+.bpchinfo{padding:12px}
+.bpchinfo .stats{margin:0}
+.bpchca{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+@media (max-width:1320px){.bpchrest .bpchtabs button svg{display:none}}
+
+/* Wallet as a side panel */
+.sidewal .wpage{padding:12px}
+.sidewal .wbg{display:none}
+.sidewal .wtabs .tgl button svg{display:none}
+.sidewal .wtabs .tgl button{font-size:12.5px;padding-left:4px;padding-right:4px}
+
+/* ---------- Chat: three-way toggle (the app-wide sliding pill) ---------- */
+.chtop .chseg{flex:1;max-width:460px}
+.chseg button{position:relative;white-space:nowrap}
+.chseg .chsegn{min-width:17px;height:17px;padding:0 5px;border-radius:9px;background:var(--hi);color:#fff;font:800 10px/17px var(--body);font-style:normal;margin-left:2px}
+.chseg button.on .chsegn{background:var(--on-accent);color:var(--accent)}
+.chdock .chseg button{font-size:12.5px;padding-left:4px;padding-right:4px;gap:4px}
+.chdock .chseg button svg{display:none}
+.chk.c{color:var(--hi)}
+.commcat.chan{background:color-mix(in srgb,var(--hi) 16%,transparent);color:var(--hi)}
+.chanhero{display:flex;gap:12px;align-items:flex-start;padding:14px;margin-bottom:14px;border-radius:16px;background:linear-gradient(135deg,color-mix(in srgb,var(--hi) 18%,transparent),transparent);border:1px solid color-mix(in srgb,var(--hi) 30%,var(--line))}
+.chanhero svg{flex:none;color:var(--hi);margin-top:2px}
+.chanhero p{margin:0;font-size:13.5px;line-height:1.45;color:var(--muted)}
+
+/* Rows: soft tiles that lift, an unread signal instead of a plain bar. */
+.chlist{padding:4px 8px}
+.chrow{border-bottom:0;border-radius:16px;margin:2px 0;padding:11px 12px}
+.chrow:hover{background:color-mix(in srgb,var(--hover) 70%,transparent);transform:translateX(2px);transition:background .15s,transform .15s}
+.chrow.new{background:color-mix(in srgb,var(--hi) 7%,transparent)}
+.chrow.new::before{left:2px;top:50%;bottom:auto;height:22px;width:4px;border-radius:4px;transform:translateY(-50%);box-shadow:0 0 12px var(--hi)}
+.chrow .chun{background:linear-gradient(135deg,var(--hi),#7cc4ff);box-shadow:0 4px 12px -4px var(--hi)}
+.chrow:has(.chk.c) .av{border-radius:30%}
+.chsec{text-transform:uppercase;letter-spacing:.08em;font-size:11.5px}
+
+/* ---------- Status strip ---------- */
+.ststrip{padding:12px 16px 4px}
+.sttitle{display:flex;align-items:baseline;gap:8px;margin:0 2px 8px}
+.sttitle b{font:800 15px var(--display,var(--body))}
+.sttitle .hint{font-size:12px}
+.strow{display:flex;gap:12px;overflow-x:auto;scrollbar-width:none;padding:4px 2px 8px;scroll-snap-type:x proximity}
+.strow::-webkit-scrollbar{display:none}
+.stc{flex:none;width:70px;display:flex;flex-direction:column;align-items:center;gap:6px;border:0;background:none;color:var(--text);cursor:pointer;padding:0;scroll-snap-align:start;animation:cstin .45s cubic-bezier(.2,1.4,.4,1) var(--d,0s) both}
+.stc>b{max-width:70px;font:600 12px var(--body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted)}
+.stc.new>b{color:var(--text)}
+.string{position:relative;width:62px;height:62px;border-radius:50%;display:grid;place-items:center;isolation:isolate;transition:transform .18s cubic-bezier(.3,1.4,.5,1)}
+.stc:hover .string{transform:translateY(-3px) scale(1.03)}
+.stc:active .string{transform:scale(.96)}
+.string::before{content:"";position:absolute;inset:0;border-radius:50%;z-index:-1;background:color-mix(in srgb,var(--muted) 35%,transparent)}
+.stc.new .string::before{background:conic-gradient(from 210deg,#2f6bff,#7cc4ff,#ffffff,#7cc4ff,#2f6bff);animation:cstspin 4s linear infinite}
+.string::after{content:"";position:absolute;inset:2.5px;border-radius:50%;z-index:-1;background:var(--bg)}
+.string .stavi{width:52px;height:52px;font-size:17px}
+.stnone{display:grid;place-items:center;background:var(--bg2)!important;color:var(--muted)}
+/* Unseen: megaphone sound waves ripple off the ring. */
+.stwave{position:absolute;right:-9px;top:50%;width:14px;height:26px;transform:translateY(-50%);pointer-events:none}
+.stwave::before,.stwave::after{content:"";position:absolute;top:0;bottom:0;border:2.5px solid #7cc4ff;border-left:0;border-top-color:transparent;border-bottom-color:transparent;border-radius:0 50% 50% 0;animation:stwave 1.8s ease-out infinite}
+.stwave::before{left:0;width:6px}
+.stwave::after{left:4px;width:10px;animation-delay:.3s}
+@keyframes stwave{0%{opacity:0;transform:translateX(-3px)}35%{opacity:1}100%{opacity:0;transform:translateX(4px)}}
+.stplus{position:absolute;right:-1px;bottom:-1px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--hi);color:#fff;border:2.5px solid var(--bg);box-shadow:0 4px 10px -3px var(--hi)}
+.stc.sk{pointer-events:none;animation:none}.stc.sk .string::before{animation:nskel 1.2s ease-in-out infinite alternate}.stc.sk>b{width:44px;height:9px;border-radius:5px;background:var(--bg2)}
+@keyframes nskel{from{opacity:.35}to{opacity:.8}}
+.chdock .ststrip{padding:8px 12px 0}.chdock .sttitle{display:none}.chdock .stc{width:60px}.chdock .string{width:52px;height:52px}.chdock .string .stavi{width:43px;height:43px}
+
+/* ---------- Status viewer ---------- */
+.stv{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#04070f;color:#fff;animation:stvin .22s ease-out;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+@keyframes stvin{from{opacity:0;transform:scale(.98)}to{opacity:1;transform:none}}
+@media (min-width:700px){.stv{background:rgba(2,5,12,.92);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);align-items:center;justify-content:center}.stv>*{width:min(440px,92vw)}.stv .stvbody{flex:none;height:min(76vh,780px);border-radius:22px}}
+.stvbars{display:flex;gap:4px;padding:calc(10px + var(--sat,0px)) 12px 0}
+.stvbars i{flex:1;height:3px;border-radius:3px;background:rgba(255,255,255,.28);overflow:hidden}
+.stvbars b{display:block;height:100%;width:0;background:#fff;border-radius:3px}
+.stvbars b.done{width:100%}
+.stvbars b.run{animation:stbar var(--dur,5s) linear forwards}
+.stv.paused .stvbars b.run{animation-play-state:paused}
+@keyframes stbar{to{width:100%}}
+.stvh{display:flex;align-items:center;gap:10px;padding:10px 12px}
+.stvh .grow b{display:block;font-size:14.5px}.stvh .grow span{font-size:12px;opacity:.7}
+.stvb{display:inline-flex;align-items:center;gap:6px;height:38px;min-width:38px;justify-content:center;border:0;border-radius:999px;background:rgba(255,255,255,.1);color:#fff;cursor:pointer;padding:0 10px}
+.stvb:hover{background:rgba(255,255,255,.18)}.stvb.warn{background:#e5484d}
+.stvbody{position:relative;flex:1;min-height:0;display:grid;place-items:center;overflow:hidden;margin:0 0 0}
+.stvbody.image{background:#000}
+.stvbody img{max-width:100%;max-height:100%;object-fit:contain}
+.stvtxt{margin:0;padding:28px;text-align:center;font:800 clamp(24px,6.4vw,34px)/1.25 var(--display,var(--body));letter-spacing:-.01em;text-shadow:0 2px 18px rgba(0,0,0,.3);white-space:pre-wrap;word-break:break-word}
+.stvtxt.long{font-size:clamp(19px,5vw,24px)}
+.stvcap{position:absolute;left:0;right:0;bottom:0;margin:0;padding:40px 18px 16px;background:linear-gradient(transparent,rgba(0,0,0,.75));font-size:15px;text-align:center}
+.stvnav{position:absolute;top:0;bottom:0;border:0;background:none;cursor:pointer;z-index:2}
+.stvnav.l{left:0;width:32%}.stvnav.r{right:0;width:68%}
+.stvf{display:flex;flex-direction:column;gap:10px;padding:12px 12px calc(14px + var(--sab,0px))}
+.stvf>.stviews,.stvf>.btn{align-self:center}
+.stviews{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;opacity:.85}
+.stvreply{width:100%;justify-content:center;background:rgba(255,255,255,.1)!important;color:#fff!important;border:1px solid rgba(255,255,255,.18)!important}
+.sttok{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:16px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);color:#fff;text-decoration:none;backdrop-filter:blur(10px)}
+.sttok .grow b{display:block}.sttok .grow .num{font-size:12.5px;opacity:.75}
+
+/* ---------- New status ---------- */
+.stn .tgl{width:100%;margin-bottom:12px}
+.stnprev{position:relative;height:250px;border-radius:20px;overflow:hidden;display:grid;place-items:center;transition:background .25s;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.stnprev textarea{width:100%;height:100%;border:0;background:transparent;color:#fff;resize:none;outline:none;padding:26px 22px;text-align:center;font:800 22px/1.3 var(--display,var(--body));display:flex}
+.stnprev textarea::placeholder{color:rgba(255,255,255,.6)}
+.stnpick{display:none;flex-direction:column;align-items:center;gap:6px;color:#fff;cursor:pointer;text-align:center}
+.stnpick span{font-size:12.5px;opacity:.7}
+.stnprev img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.stn[data-m="image"] .stnprev{background:#0b1220!important}
+.stn[data-m="image"] .stnprev textarea,.stn[data-m="image"] .stnbg{display:none}
+.stn[data-m="image"] .stnpick{display:flex}
+.stn[data-m="image"].hasimg .stnpick{position:absolute;right:10px;bottom:10px;z-index:2;flex-direction:row;padding:8px 12px;border-radius:999px;background:rgba(0,0,0,.55)}
+.stn[data-m="image"].hasimg .stnpick span,.stn[data-m="image"].hasimg .stnpick svg{display:none}
+.stn[data-m="text"] .stnprev img,.stn[data-m="text"] .stncap{display:none}
+.stnbg{display:flex;gap:8px;overflow-x:auto;padding:12px 2px 4px;scrollbar-width:none}
+.stnbg button{flex:none;width:30px;height:30px;border-radius:50%;border:2px solid transparent;cursor:pointer;transition:transform .15s}
+.stnbg button:hover{transform:scale(1.1)}
+.stnbg button.on{border-color:var(--text);transform:scale(1.12)}
+.stncap{margin-top:12px}
+.stntok{margin-top:12px}
+.stntok label{display:flex;align-items:center;gap:6px}
+.stvh .grow{flex:1;min-width:0}
+.stnprev textarea{padding-top:86px}
+.string::after{inset:3px}
+@media (max-width:520px){.chseg button svg{display:none}.chseg button{font-size:13px;padding-left:4px;padding-right:4px;gap:4px}.chtop{gap:8px;padding:10px 12px}.chtop .chnew{width:42px;height:42px}}
+/* The wallet's portfolio art has a wide intrinsic size; keep it from stretching the side column. */
+.sidep[data-k="you"],.sidep[data-k="you"] .sideb{min-width:0;contain:inline-size}
+.sidewal{min-width:0;overflow-x:hidden}
+.sidewal .wcbody,.sidewal .pboard{min-width:0;max-width:100%}

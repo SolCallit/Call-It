@@ -2212,10 +2212,11 @@ const bpChartHead=()=>{const k=lastTok(),t=T[k];if(!t)return '';const c=chgOf(t,
 let BPTOKBUSY='';
 function bpChartRest(){const k=lastTok(),t=T[k];
  if(!t){if(BPTOKBUSY!==k&&isMintStr(k)){BPTOKBUSY=k;fetchToken(k).then(x=>{if(x){regLive(x);drawRail()}}).catch(()=>{})}return `<div class="bpchrest"><div class="card">${rskel(4)}</div></div>`}
- const on=calls.filter(c=>c.t===k&&visible(c)),tab=['holders','trades','calls'].includes(S.bpct)?S.bpct:'holders';
- const tabs=[['holders','Holders','profile'],['trades','Trades','market'],['calls','Calls','promote']].map(([x,l,i])=>`<button role="tab" aria-selected="${tab===x}" class="${tab===x?'on':''}" data-act="bpct" data-f="${x}">${ic(i,15)}<span>${l}</span>${x==='calls'&&on.length?`<b class="num">${on.length}</b>`:''}</button>`).join('');
- const body=tab==='holders'?`<div class="bpchhold">${holdersPanel(t)}</div>`:tab==='trades'?trdSection(t,'trades'):(on.map(post).join('')||`<div class="empty"><b>No calls yet</b><p>Call it first and your entry gets stamped at the live market cap.</p><button class="btn primary" data-act="newcall" data-t="${esc(k)}">Call it</button></div>`);
- return `<div class="bpchrest">${tradable(t)?`<div class="card bpchsw"><div data-swapbox data-tok="${esc(k)}"></div></div>`:''}<div class="ltabs bpchtabs" role="tablist" aria-label="Token sections">${tabs}</div><div class="bpchbody">${body}</div></div>`}
+ const on=calls.filter(c=>c.t===k&&visible(c)),tab=['swap','holders','trades','calls','info'].includes(S.bpct)?S.bpct:(tradable(t)?'swap':'calls');
+ const tabs=[['swap','Swap','swap'],['calls','Calls','promote'],['holders','Holders','profile'],['trades','Trades','market'],['info','Info','about']].map(([x,l,i])=>`<button role="tab" aria-selected="${tab===x}" class="${tab===x?'on':''}" data-act="bpct" data-f="${x}">${ic(i,15)}<span>${l}</span>${x==='calls'&&on.length?`<b class="num">${on.length}</b>`:''}</button>`).join('');
+ const info=()=>`<div class="card bpchinfo">${t.live?liveStats(t):`<div class="stats num"><div><span>Market cap</span><b>${fmtUsd(mcap(t))}</b></div><div><span>Price</span><b>${fmtSmall(t.price)}</b></div><div><span>Liquidity</span><b>${t.liq?fmtUsd(t.liq):'—'}</b></div><div><span>24h volume</span><b>${t.vol?fmtUsd(t.vol):'—'}</b></div></div>`}<div class="bpchca"><span class="hint">Contract</span>${caBtn(t)}</div></div>${aboutCard(t)}`;
+ const body=tab==='swap'?(tradable(t)?`<div class="card bpchsw"><div data-swapbox data-tok="${esc(k)}"></div></div>`:`<div class="empty"><b>No in-app trading for this token yet</b><p>You can still call it and watch it.</p></div>`):tab==='info'?info():tab==='holders'?`<div class="bpchhold">${holdersPanel(t)}</div>`:tab==='trades'?trdSection(t,'trades'):(on.map(post).join('')||`<div class="empty"><b>No calls yet</b><p>Call it first and your entry gets stamped at the live market cap.</p><button class="btn primary" data-act="newcall" data-t="${esc(k)}">Call it</button></div>`);
+ return `<div class="bpchrest"><div class="ltabs ltabs5 bpchtabs" role="tablist" aria-label="Token sections">${tabs}</div><div class="bpchbody">${body}</div></div>`}
 const bpEmpty=t=>`<p class="hint" style="margin:14px 4px">${t}</p>`;
 function bpBody(k){
  if(k==='chart')return `<div class="bpchcard"><iframe class="bpchif" src="${bpChartSrc()}" title="Token chart" loading="lazy" allow="clipboard-write"></iframe></div>${bpChartRest()}`;
@@ -2314,21 +2315,22 @@ function sidesMode(){if(isPhone()||!matchMedia('(min-width:1100px) and (pointer:
 const termOn=()=>currentRoute()==='token'&&!isPhone()&&matchMedia('(min-width:1100px) and (pointer:fine)').matches&&colsW()>=1080;
 /* ---------- Side panels on desktop: the feed sits next to the tray (like the token page), a second panel on the far side.
    Each one can be switched to another page from its title. Saved per browser. ---------- */
-const SPKINDS={home:['Home','home','#/home'],...BP,swap:['Swap','swap','#/defi']};
+const SPKINDS={home:['Feed','home','#/home'],market:BP.market,calls:BP.calls,callers:BP.callers,news:BP.news,trending:BP.trending,swap:['Swap','swap','#/defi'],spot:BP.spot,watch:BP.watch,chart:BP.chart,you:['Wallet','wallet','#/you']};
 let SPMENU=null;
 const spSaved=()=>{let v={};try{v=JSON.parse(localStorage.getItem('callit.sides')||'{}')||{}}catch(_){}return {L:SPKINDS[v.L]?v.L:'home',R:SPKINDS[v.R]?v.R:'market'}};
 /* A side panel never repeats the page you're on or the other panel. */
-function spKind(slot){const v=spSaved(),r=currentRoute(),here={home:'home',market:'market',trenches:'market',defi:'swap',callerboard:'callers',news:'news'}[r];
+function spKind(slot){const v=spSaved(),r=currentRoute(),here={home:'home',market:'market',trenches:'market',defi:'swap',callerboard:'callers',news:'news',you:'you'}[r];
  const other=slot==='L'?null:spKind('L'),order=slot==='L'?['home','calls','callers','market','news']:['market','swap','trending','callers','news','watch'];
  const ok=k=>k!==here&&k!==other;return ok(v[slot])?v[slot]:order.find(ok)||'news'}
 function sideBody(k){if(k==='home'){const l=calls.filter(c=>visible(c)).slice(0,25);return l.map(post).join('')||'<div class="empty" style="padding:26px 12px"><b>No calls yet</b><p>Make the first one.</p><button class="btn primary" data-act="newcall">Make a call</button></div>'}
- if(k==='swap')return `<div class="card sidesw" style="margin:12px"><div data-swapbox></div></div>`;return bpBody(k)}
+ if(k==='swap')return `<div class="card sidesw" style="margin:12px"><div data-swapbox></div></div>`;
+ if(k==='you')return `<div class="sidewal">${vWallet()}</div>`;return bpBody(k)}
 function sidePanel(slot){const k=spKind(slot),[l,icn,href]=SPKINDS[k];
  const menu=SPMENU===slot?`<div class="bpmenu" role="menu" aria-label="Change panel">${Object.keys(SPKINDS).map(x=>`<button role="menuitemradio" aria-checked="${x===k}" class="${x===k?'on':''}" data-act="sppick" data-f="${slot}" data-to="${x}">${ic(SPKINDS[x][1],15)}<span>${SPKINDS[x][0]}</span>${x===k?ic('check',14):''}</button>`).join('')}</div>`:'';
  return `<section class="sidep" data-sp="${slot}" data-k="${k}" aria-label="${l}"><header class="sideh"><span class="bpic">${ic(icn,17)}</span><button class="bpttl" data-act="spmenu" data-f="${slot}" aria-haspopup="menu" aria-expanded="${SPMENU===slot}" title="Switch this panel"><h3>${l}</h3>${ic('down',14)}</button>${menu}<a class="lnk" href="${href}">Open</a></header><div class="sideb"${k==='home'?' id="sidefeed"':''}>${sideBody(k)}</div></section>`}
 document.addEventListener('pointerdown',e=>{if(SPMENU&&!(e.target.closest&&e.target.closest('.sideh .bpmenu,.sideh .bpttl'))){SPMENU=null;drawRail()}});
 function sideFeed(){const l=calls.filter(k=>visible(k)).slice(0,25);
- return `<section class="sidep" aria-label="Home feed"><header class="sideh"><span class="bpic">${ic('home',17)}</span><h3>Home</h3><a class="lnk" href="#/home">Open</a></header><div class="sideb" id="sidefeed">${l.map(post).join('')||'<div class="empty" style="padding:26px 12px"><b>No calls yet</b><p>Make the first one.</p><button class="btn primary" data-act="newcall">Make a call</button></div>'}</div></section>`}
+ return `<section class="sidep" aria-label="Feed"><header class="sideh"><span class="bpic">${ic('home',17)}</span><h3>Feed</h3><a class="lnk" href="#/home">Open</a></header><div class="sideb" id="sidefeed">${l.map(post).join('')||'<div class="empty" style="padding:26px 12px"><b>No calls yet</b><p>Make the first one.</p><button class="btn primary" data-act="newcall">Make a call</button></div>'}</div></section>`}
 function drawSides(){const m=sidesMode(),B=document.body,sl=$('#sidel');B.classList.toggle('sides',m>0);B.classList.toggle('sides2',m===2);B.classList.toggle('term',termOn());
  if(!sl)return;if(B.classList.contains('sides2')){const k=spKind('L'),cur=sl.querySelector('.sidep');
   if(k==='swap'&&cur&&cur.dataset.k==='swap'&&SPMENU!=='L'&&sl.querySelector('[data-swapbox] *'))return;
@@ -2417,10 +2419,10 @@ function siFb(id,r){const m=AST.msgs.find(x=>x.logId===id);if(!m||m.fb)return;m.
 
 /* ---------- chrome ---------- */
 /* One tray, no Features/Products split. Messages and News sit right under Home. */
-const NAV_A=[['home','Home'],['market','Market'],['messages','Messages'],['defi','DeFi'],['callerboard','Callerboard'],['airdrop','Airdrop'],['news','News'],['you','You'],['assistant','SI Assistant'],['bookmarks','Bookmarks'],['lists','Lists'],['promote','Promote'],['feedback','Feedback'],['about','About'],['settings','Settings']]; // Bot hidden until the new Telegram is set up
+const NAV_A=[['home','Home'],['market','Market'],['messages','Chat'],['defi','DeFi'],['callerboard','Callerboard'],['airdrop','Airdrop'],['news','News'],['you','You'],['assistant','SI Assistant'],['bookmarks','Bookmarks'],['lists','Lists'],['promote','Promote'],['feedback','Feedback'],['about','About'],['settings','Settings']]; // Bot hidden until the new Telegram is set up
 const NAV_B=[];
-const TITLES=Object.fromEntries([...NAV_A,...NAV_B,['notifications','Notifications'],['bookmarks','Bookmarks'],['token','Token'],['community','Community'],['post','Post'],['premium','Premium'],['messages','Messages'],['admin','Admin'],['tag','Tag'],['alerts','Alerts'],['legal','Legal'],['profile','Profile'],['quotes','Quotes'],['docs','Docs'],['transparency','Transparency']]);
-P.airdrop='<path d="M12 3a7 7 0 0 0-7 7h14a7 7 0 0 0-7-7z"/><path d="M5 10l7 7 7-7"/><path d="M12 10v7"/><rect x="9.5" y="17" width="5" height="4" rx="1"/>';P.lists=P.list;P.defi='<circle cx="12" cy="12" r="8.5"/><path d="M8 10h8l-2.5-2.5M16 14H8l2.5 2.5"/>';P.callerboard=P.leaderboard;P.you=P.profile;
+const TITLES=Object.fromEntries([...NAV_A,...NAV_B,['notifications','Notifications'],['bookmarks','Bookmarks'],['token','Token'],['community','Community'],['post','Post'],['premium','Premium'],['messages','Chat'],['admin','Admin'],['tag','Tag'],['alerts','Alerts'],['legal','Legal'],['profile','Profile'],['quotes','Quotes'],['docs','Docs'],['transparency','Transparency']]);
+P.airdrop='<path d="M12 3a7 7 0 0 0-7 7h14a7 7 0 0 0-7-7z"/><path d="M5 10l7 7 7-7"/><path d="M12 10v7"/><rect x="9.5" y="17" width="5" height="4" rx="1"/>';P.lists=P.list;P.defi='<circle cx="12" cy="12" r="8.5"/><path d="M8 10h8l-2.5-2.5M16 14H8l2.5 2.5"/>';P.callerboard=P.leaderboard;P.you=P.profile;P.radio='<circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19 5a10 10 0 0 1 0 14M5 19A10 10 0 0 1 5 5"/>';
 const NAVH={stack:[],cur:location.hash||'#/home',back:false};
 function goBack(){let prev;do{prev=NAVH.stack.pop()}while(prev&&(prev===location.hash||/^#\/messages\/(?!c-|join-)[^/]+$/.test(prev)));
  NAVH.back=true;location.hash=prev||(/^#\/messages\/./.test(location.hash)?'#/messages':'#/home')}
@@ -3760,7 +3762,7 @@ P.phone=CALL_ICONS.phone;P.vcam=CALL_ICONS.video;P.hangup=CALL_ICONS.end;
 P.tick1='<path d="M4.5 12.5l4.5 4.5L19.5 6.5"/>';P.tick2='<path d="M1.5 12.5l4.5 4.5L16.5 6.5M10.5 15.8l1.2 1.2L22.5 6.5"/>';
 P.gifb='<rect x="2.5" y="5" width="19" height="14" rx="3.5"/><path d="M9.5 10.2a2.2 2.2 0 10.1 3.6v-1.5H8.6M12.5 9.8v4.4M15.5 14.2V9.8h2.6M15.5 12h2"/>';
 P.crown='<path d="M3.5 8l4.2 3.6L12 5l4.3 6.6L20.5 8l-1.7 10.5H5.2z"/>';
-const CH={tab:(()=>{try{return localStorage.getItem('callit.ctab')==='public'?'public':'private'}catch(_){return 'private'}})(),
+const CH={tab:(()=>{try{const v=localStorage.getItem('callit.ctab');return v==='public'||v==='channels'?v:'private'}catch(_){return 'private'}})(),chd:null,cbusy:0,cq:'',
  inbox:null,ibusy:0,ierr:'',enc:true,disc:null,dbusy:0,dq:'',th:{},draft:{},reply:{},open:null,unread:0,dmid:{},inv:{},showInfo:null,need:new Set(),tmp:0,
  /* Desktop chat dock: chat sits in a corner window so you can keep trading on the page behind it. */
  dock:(()=>{try{return JSON.parse(localStorage.getItem('callit.dock')||'null')||{on:false,id:null,min:false}}catch(_){return {on:false,id:null,min:false}}})()};
@@ -3835,14 +3837,14 @@ function chBottom(instant){requestAnimationFrame(()=>{const d=dockMsgs();
  * It reuses the same inbox and thread views as the full page, so everything works the same in both. */
 function drawDock(){let d=$('#chdock');
  if(!dockUp()){if(d)d.remove();return}
- if(!d){d=document.createElement('section');d.id='chdock';d.className='chdock';d.setAttribute('aria-label','Messages');document.body.appendChild(d);wireDock(d)}
+ if(!d){d=document.createElement('section');d.id='chdock';d.className='chdock';d.setAttribute('aria-label','Chat');document.body.appendChild(d);wireDock(d)}
  d.classList.toggle('min',!!CH.dock.min);
  const id=CH.dock.id,t=id&&CH.th[id],c=t&&t.chat,u=window.__chU||0;
- const title=c?chName(c):'Messages';
+ const title=c?chName(c):'Chat';
  const head=`<header class="chdh">
-  ${id?`<button class="chdb" data-dk="inbox" aria-label="Back to all messages">${ic('back',18)}</button>`:`<span class="chdmark mark" aria-hidden="true"></span>`}
+  ${id?`<button class="chdb" data-dk="inbox" aria-label="Back to all chats">${ic('back',18)}</button>`:`<span class="chdmark mark" aria-hidden="true"></span>`}
   <button class="chdt" data-dk="min" aria-expanded="${!CH.dock.min}"><b>${esc(title)}</b>${!id&&u?`<i class="chdu">${u>99?'99+':u}</i>`:''}</button>
-  <button class="chdb" data-dk="full" aria-label="Open the full Messages page" title="Open full page">${ic('expand',17)}</button>
+  <button class="chdb" data-dk="full" aria-label="Open the full Chat page" title="Open full page">${ic('expand',17)}</button>
   <button class="chdb" data-dk="min" aria-label="${CH.dock.min?'Open chat':'Minimise chat'}" title="${CH.dock.min?'Open':'Minimise'}">${ic(CH.dock.min?'up':'down',18)}</button>
   <button class="chdb" data-dk="close" aria-label="Close chat">${ic('x',18)}</button></header>`;
  d.innerHTML=head+(CH.dock.min?'':`<div class="chdbody">${id?vThread(id):vInbox()}</div>`);
@@ -3866,20 +3868,20 @@ function wireDock(d){
  d.addEventListener('keydown',e=>{if(e.key==='Escape'&&!CH.dock.min){CH.dock.min=true;dockSave();drawDock()}})}
 addEventListener('resize',()=>{const d=$('#chdock');if((!!d)!==dockUp())drawDock()});
 function mfabSync(route){let mf=$('#mfab');if(!mf){mf=document.createElement('a');mf.id='mfab';mf.className='mfab';mf.href='#/messages';document.body.appendChild(mf)}
- const u=window.__chU||0;mf.setAttribute('aria-label',u?`Messages, ${u} unread`:'Messages');mf.innerHTML=`${ic('messages',23)}${u?`<i>${u>99?'99+':u}</i>`:''}`;
+ const u=window.__chU||0;mf.setAttribute('aria-label',u?`Chat, ${u} unread`:'Chat');mf.innerHTML=`${ic('messages',23)}${u?`<i>${u>99?'99+':u}</i>`:''}`;
  mf.hidden=!S.connected||(route||currentRoute())==='messages'||dockUp();
  if(!mf.dataset.dk){mf.dataset.dk='1';mf.addEventListener('click',e=>{if(!canDock())return;e.preventDefault();dockOpen()})}}
 function chBadge(){window.__chU=CH.unread;mfabSync();const a=document.querySelector('.nav a[href="#/messages"]');if(!a)return;const n=CH.unread;
- a.innerHTML=(n?`<span class="nbadge">${ic('messages')}<i>${n>99?'99+':n}</i></span>`:ic('messages'))+'<span class="lbl">Messages</span>'}
+ a.innerHTML=(n?`<span class="nbadge">${ic('messages')}<i>${n>99?'99+':n}</i></span>`:ic('messages'))+'<span class="lbl">Chat</span>'}
 
 /* ---------- inbox ---------- */
-function chToggle(){const ib=CH.inbox||[],u=k=>ib.filter(c=>(k==='public'?c.kind==='public':c.kind!=='public')&&!c.muted).reduce((a,c)=>a+(c.unread||0),0),pu=u('private'),qu=u('public');
- return `<div class="ctog" role="tablist" aria-label="Chat type" data-on="${CH.tab}"><span class="ctog-thumb" aria-hidden="true"></span>
- <button role="tab" aria-selected="${CH.tab==='private'}" class="${CH.tab==='private'?'on':''}" data-cx="tab" data-f="private">${ic('lock',16)}<span>Private</span>${pu?`<i>${pu>99?'99+':pu}</i>`:''}</button>
- <button role="tab" aria-selected="${CH.tab==='public'}" class="${CH.tab==='public'?'on':''}" data-cx="tab" data-f="public">${ic('promote',16)}<span>Public</span>${qu?`<i>${qu>99?'99+':qu}</i>`:''}</button></div>`}
+const chKindOf=c=>c.kind!=='public'?'private':c.channel?'channels':'public';
+function chToggle(){const ib=CH.inbox||[],u=k=>ib.filter(c=>chKindOf(c)===k&&!c.muted).reduce((a,c)=>a+(c.unread||0),0);
+ const L=[['private','Private','lock'],['public','Public','promote'],['channels','Channels','radio']],i=Math.max(0,L.findIndex(x=>x[0]===CH.tab));
+ return `<div class="tgl vseg chseg" style="--i:${i};--n:3" role="tablist" aria-label="Chat type">${L.map(([k,l,icn])=>{const n=u(k);return `<button role="tab" aria-selected="${CH.tab===k}" class="${CH.tab===k?'on':''}" data-cx="tab" data-f="${k}">${ic(icn,14)}<span>${l}</span>${n?`<i class="chsegn">${n>99?'99+':n}</i>`:''}</button>`}).join('')}</div>`}
 function chRow(c){const l=c.last,who=l&&!l.system&&l.from?(l.from===S.me?'You':(c.kind==='dm'?'':'@'+l.from)):'',body=l?(chPlain(l.body)||(l.system?'':'Message deleted')):(c.kind==='dm'?'Say hi':'No messages yet');
  const lb=l&&chPlain(l.body),mint=lb&&lb.match(CH_MINT),only=mint&&lb.trim()===mint[0],prev=!mint?body:only?'📣 Dropped '+(T[mint[0]]?'$'+T[mint[0]].sym:'a CA'):lb.replace(CH_MINT,m=>T[m]?'$'+T[m].sym:'a CA');
- return `<a class="chrow${c.unread?' new':''}" href="#/messages/c-${c.id}">${chSig(c,'md')}<div class="grow"><div class="chr1"><b>${esc(chName(c))}</b>${c.kind==='private'?`<span class="chk" title="Encrypted">${ic('lock',11)}</span>`:c.kind==='public'?`<span class="chk g" title="Guarded">${ic('shield',11)}</span>`:''}${c.muted?`<span class="chk m" title="Muted">${ic('bell',11)}</span>`:''}<span class="hint">${chAgo(c.lastAt)}</span></div>
+ return `<a class="chrow${c.unread?' new':''}" href="#/messages/c-${c.id}">${chSig(c,'md')}<div class="grow"><div class="chr1"><b>${esc(chName(c))}</b>${c.channel?`<span class="chk c" title="Channel">${ic('radio',11)}</span>`:c.kind==='private'?`<span class="chk" title="Encrypted">${ic('lock',11)}</span>`:c.kind==='public'?`<span class="chk g" title="Guarded">${ic('shield',11)}</span>`:''}${c.muted?`<span class="chk m" title="Muted">${ic('bell',11)}</span>`:''}<span class="hint">${chAgo(c.lastAt)}</span></div>
  <p class="lastm">${who?`<b>${esc(who)}:</b> `:''}${esc(prev)}</p></div>${c.unread?`<span class="chun">${c.unread>99?'99+':c.unread}</span>`:''}</a>`}
 function chDiscCard(g){const j=CH.inbox&&CH.inbox.some(c=>c.id===g.id);
  return `<div class="chgcard" data-go="#/messages/c-${g.id}">${chSig(g,'md')}<div class="grow"><div class="commt"><b>${esc(g.title||'Group')}</b><span class="commcat ${commCat(g)}">${commCat(g)==='general'?'Non-crypto':'Crypto'}</span></div>${g.about?`<p>${esc(g.about)}</p>`:''}<span class="hint num">${ic('users',13)} ${fmtK(g.members||0)} · active ${chAgo(g.lastAt)}</span></div>
@@ -3887,17 +3889,106 @@ function chDiscCard(g){const j=CH.inbox&&CH.inbox.some(c=>c.id===g.id);
 function chDiscList(){if(!CH.disc)return '<div class="chskel"></div><div class="chskel"></div><div class="chskel"></div>';
  const mine=new Set((CH.inbox||[]).map(c=>c.id)),l=CH.disc.filter(g=>!mine.has(g.id));
  return l.length?l.map(chDiscCard).join(''):`<div class="chempty sm"><b>${CH.dq?'No groups match “'+esc(CH.dq)+'”':'No public groups yet'}</b><p>${CH.dq?'Try another name, or start it yourself.':'Be the first. Start the room your trench lives in.'}</p></div>`}
+/* ---------- Status: a photo or a line on a colour, gone after 24 hours. Lives at the top of Chat.
+   Rings pulse like the megaphone when there's something you haven't seen. A status can carry a token. ---------- */
+const STA={d:null,busy:0,at:0,pending:0};
+const ST_BG=[['#0b1f4d','#2f6bff'],['#1b1446','#7c3aed'],['#06363a','#14b8a6'],['#4a1408','#f97316'],['#2a0f3d','#ec4899'],['#062a17','#22c55e'],['#0f172a','#475569'],['#3d2304','#eab308'],['#16154a','#06b6d4'],['#3b0a1e','#f43f5e'],['#082c47','#38bdf8'],['#111827','#f59e0b']];
+const stBg=i=>{const [a,b]=ST_BG[i]||ST_BG[0];return `radial-gradient(120% 90% at 85% 0%,${b}cc,transparent 60%),linear-gradient(160deg,${a},${b})`};
+const stAv=(p,cls='')=>p.avatar?`<span class="av ${cls}" style="background:#0B1B27 url(${esc(p.avatar)}) center/cover" role="img" aria-label="${esc(p.handle)}"></span>`:avatar(p.handle,cls);
+function loadStatus(force){if(STA.busy||(!force&&STA.d&&Date.now()-STA.at<45e3))return;STA.busy=1;
+ API('/api/status').then(j=>{STA.d=j.people||[];STA.pending=!!j.pending;STA.at=Date.now()}).catch(()=>{STA.d=STA.d||[]}).finally(()=>{STA.busy=0;document.querySelectorAll('.ststrip').forEach(el=>{el.outerHTML=statusStrip()})})}
+function statusStrip(){loadStatus();const L=STA.d,mine=L&&L.find(p=>p.mine),others=(L||[]).filter(p=>!p.mine);
+ const me=S.connected&&S.me?avatar(S.me,'stavi'):`<span class="av stavi stnone">${ic('profile',22)}</span>`;
+ const add=`<button class="stc me${mine?' has':''}" data-cx="${mine?'stview':'stnew'}" data-f="${mine?esc(mine.handle):''}" role="listitem"><span class="string${mine?' seen':''}">${me}<span class="stplus" data-cx="stnew" title="New status">${ic('plus',13)}</span></span><b>${mine?'My status':'Add status'}</b></button>`;
+ const ppl=L?others.map((p,i)=>`<button class="stc${p.unseen?' new':''}" style="--d:${(i*.05).toFixed(2)}s" data-cx="stview" data-f="${esc(p.handle)}" role="listitem" title="${esc(p.name||p.handle)}"><span class="string">${stAv(p,'stavi')}${p.unseen?'<i class="stwave" aria-hidden="true"></i>':''}</span><b>${esc(p.name||p.handle)}</b></button>`).join('')
+  :Array.from({length:4},()=>'<span class="stc sk" aria-hidden="true"><span class="string"></span><b></b></span>').join('');
+ return `<div class="ststrip" role="list" aria-label="Status"><div class="sttitle"><b>Status</b><span class="hint">Gone in 24h</span></div><div class="strow">${add}${ppl}</div></div>`}
+/* Viewer: full screen, bars on top, tap right for next, left for back, hold to pause. */
+const STV={p:0,i:0,t:0,left:0,start:0,el:null,del:0};
+function stOpen(h){const L=STA.d||[],p=L.findIndex(x=>x.handle===h);if(p<0)return;STV.p=p;const g=L[p];STV.i=Math.max(0,g.items.findIndex(x=>!x.seen));stShow()}
+function stClose(){clearTimeout(STV.t);if(STV.el){STV.el.remove();STV.el=null}document.removeEventListener('keydown',stKey);document.querySelectorAll('.ststrip').forEach(el=>{el.outerHTML=statusStrip()})}
+function stKey(e){if(e.key==='Escape')stClose();else if(e.key==='ArrowRight')stStep(1);else if(e.key==='ArrowLeft')stStep(-1)}
+function stStep(d){const L=STA.d||[],g=L[STV.p];if(!g)return stClose();STV.del=0;
+ if(d>0){if(STV.i<g.items.length-1)STV.i++;else if(STV.p<L.length-1){STV.p++;STV.i=Math.max(0,L[STV.p].items.findIndex(x=>!x.seen))}else return stClose()}
+ else{if(STV.i>0)STV.i--;else if(STV.p>0){STV.p--;STV.i=L[STV.p].items.length-1}else STV.i=0}stShow()}
+function stShow(){const L=STA.d||[],g=L[STV.p],x=g&&g.items[STV.i];if(!x)return stClose();clearTimeout(STV.t);
+ if(!x.seen&&!g.mine){x.seen=true;g.unseen=Math.max(0,(g.unseen||0)-1);if(S.connected)API('/api/status',{body:{action:'view',ids:[x.id]}}).catch(()=>{})}
+ const dur=x.kind==='image'?6500:Math.min(9000,4200+(x.body||'').length*30),t=x.mint&&T[x.mint];
+ const tok=x.mint?`<a class="sttok" href="#/token/${esc(x.mint)}" data-sv="go">${t?tokav(x.mint):`<span class="tokav">${ic('promote',16)}</span>`}<span class="grow"><b>${t?'$'+esc(t.sym):esc(x.mint.slice(0,4)+'…'+x.mint.slice(-4))}</b>${t?`<span class="num">${fmtUsd(mcap(t))}</span>`:''}</span><span class="btn sm primary">Trade</span></a>`:'';
+ const html=`<div class="stvbars">${g.items.map((y,k)=>`<i><b class="${k<STV.i?'done':k===STV.i?'run':''}" style="--dur:${dur}ms"></b></i>`).join('')}</div>
+ <header class="stvh">${stAv(g,'sm')}<div class="grow"><b>${esc(g.mine?'My status':g.name||g.handle)}</b><span>@${esc(g.handle)} · ${esc(agoMs(Date.parse(x.at)))}</span></div>
+ ${g.mine?`<button class="stvb${STV.del?' warn':''}" data-sv="del" aria-label="Delete">${ic('trash',19)}${STV.del?'<span>Tap again</span>':''}</button>`:''}<button class="stvb" data-sv="x" aria-label="Close">${ic('x',22)}</button></header>
+ <div class="stvbody ${x.kind}" style="${x.kind==='text'?`background:${stBg(x.bg)}`:''}">${x.kind==='image'?`<img src="${esc(x.media)}" alt="">${x.body?`<p class="stvcap">${esc(x.body)}</p>`:''}`:`<p class="stvtxt${(x.body||'').length>90?' long':''}">${esc(x.body||'')}</p>`}
+ <button class="stvnav l" data-sv="prev" aria-label="Previous"></button><button class="stvnav r" data-sv="next" aria-label="Next"></button></div>
+ <footer class="stvf">${tok}${g.mine?`<span class="stviews">${ic('views',16)} ${x.views||0} view${x.views===1?'':'s'}</span><button class="btn sm" data-sv="add">${ic('plus',14)} Add another</button>`:`<button class="btn sm stvreply" data-sv="dm">${ic('reply',15)} Reply to @${esc(g.handle)}</button>`}</footer>`;
+ if(!STV.el){STV.el=document.createElement('div');STV.el.className='stv';STV.el.setAttribute('role','dialog');STV.el.setAttribute('aria-modal','true');document.body.appendChild(STV.el);document.addEventListener('keydown',stKey);
+  const E=STV.el;let down=0;
+  E.addEventListener('pointerdown',e=>{if(e.target.closest('[data-sv]:not(.stvnav)'))return;down=Date.now();STV.left=Math.max(0,STV.left-(Date.now()-STV.start));clearTimeout(STV.t);E.classList.add('paused')});
+  E.addEventListener('pointerup',()=>{if(!down)return;const held=Date.now()-down>250;down=0;E.classList.remove('paused');if(held){E.classList.add('washeld');setTimeout(()=>E.classList.remove('washeld'),60)}clearTimeout(STV.t);STV.start=Date.now();STV.t=setTimeout(()=>stStep(1),STV.left)});
+  E.addEventListener('click',e=>{const b=e.target.closest('[data-sv]');if(!b)return;const a=b.dataset.sv,G=(STA.d||[])[STV.p];
+   if(a==='next'||a==='prev'){if(E.classList.contains('washeld'))return;stStep(a==='next'?1:-1)}
+   else if(a==='x')stClose();
+   else if(a==='go')stClose();
+   else if(a==='add'){stClose();stNew()}
+   else if(a==='dm'){const h=G&&G.handle;stClose();if(h)chOpenDM(h)}
+   else if(a==='del'){if(!STV.del){STV.del=1;stShow();return}const y=G&&G.items[STV.i];if(!y)return;
+    API('/api/status',{body:{action:'delete',id:y.id}}).then(()=>{G.items.splice(STV.i,1);if(!G.items.length){STA.d.splice(STV.p,1);stClose()}else{STV.i=Math.min(STV.i,G.items.length-1);STV.del=0;stShow()}toast('Status deleted')}).catch(er=>toast(er.message||'Couldn’t delete'))}})}
+ STV.el.innerHTML=html;STV.el.setAttribute('aria-label',`Status from @${g.handle}`);STV.left=dur;STV.start=Date.now();STV.t=setTimeout(()=>stStep(1),dur)}
+/* New status: write on a colour or pick a photo, tag a token if you want. */
+function stNew(){if(!S.connected)return connectModal(stNew);const D={mode:'text',bg:Math.floor(Math.random()*ST_BG.length),img:null};
+ modal('New status','Everyone on Callit can see it for 24 hours.',`<div class="stn" data-m="text">
+ <div class="tgl vseg" id="stm" style="--i:0;--n:2" role="tablist" aria-label="Status type"><button type="button" role="tab" class="on" aria-selected="true" data-m="text">${ic('pen',14)}<span>Text</span></button><button type="button" role="tab" aria-selected="false" data-m="image">${ic('image',14)}<span>Photo</span></button></div>
+ <div class="stnprev" id="stp" style="background:${stBg(D.bg)}"><textarea id="stt" maxlength="280" placeholder="What are you calling today?"></textarea>
+  <label class="stnpick" id="stpk">${ic('camera',26)}<b>Pick a photo</b><span>JPG, PNG or WebP</span><input type="file" accept="image/*" hidden id="stf"></label><img id="sti" alt="" hidden></div>
+ <div class="stnbg" id="stb" role="radiogroup" aria-label="Background">${ST_BG.map((c,i)=>`<button type="button" role="radio" aria-checked="${i===D.bg}" class="${i===D.bg?'on':''}" data-b="${i}" style="background:${stBg(i)}" aria-label="Colour ${i+1}"></button>`).join('')}</div>
+ <input class="input stncap" id="stc" maxlength="200" placeholder="Add a caption (optional)">
+ <div class="field stntok"><label for="stk">${ic('promote',14)} Tag a token <span class="hint" style="float:right">Optional · paste a CA</span></label><input class="input" id="stk" placeholder="Contract address" autocomplete="off"></div>
+ <div class="err" id="ste"></div><button class="btn primary block" id="sto">${ic('send',16)} Post status</button></div>`,
+ m=>{const wrap=$('.stn',m),seg=$('#stm',m),prev=$('#stp',m),img=$('#sti',m),f=$('#stf',m),go=$('#sto',m),err=$('#ste',m);
+  seg.onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;D.mode=b.dataset.m;wrap.dataset.m=D.mode;seg.style.setProperty('--i',D.mode==='image'?1:0);seg.querySelectorAll('[data-m]').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-selected',x===b)})};
+  $('#stb',m).onclick=e=>{const b=e.target.closest('[data-b]');if(!b)return;D.bg=+b.dataset.b;prev.style.background=stBg(D.bg);$('#stb',m).querySelectorAll('[data-b]').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-checked',x===b)})};
+  f.onchange=()=>{const file=f.files&&f.files[0];if(!file)return;const rd=new FileReader();rd.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,1440/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);D.img=c.toDataURL('image/jpeg',.86);img.src=D.img;img.hidden=false;wrap.classList.add('hasimg')};im.src=rd.result};rd.readAsDataURL(file)};
+  go.onclick=async()=>{err.textContent='';const txt=$('#stt',m).value.trim(),cap=$('#stc',m).value.trim(),mint=$('#stk',m).value.trim();
+   if(D.mode==='text'&&!txt){err.textContent='Write something first.';return}if(D.mode==='image'&&!D.img){err.textContent='Pick a photo first.';return}
+   if(mint&&!isMintStr(mint)){err.textContent='That doesn’t look like a contract address.';return}
+   go.disabled=true;go.textContent='Posting…';
+   try{let media=null;if(D.mode==='image'){media=(await API('/api/media',{body:{data:D.img,kind:'post'}})).url}
+    await API('/api/status',{body:{action:'create',kind:D.mode,body:D.mode==='text'?txt:cap,media,bg:D.bg,mint:mint||undefined}});
+    closeModal();toast('Status posted');loadStatus(true)}
+   catch(e){const er=String(e&&e.message||e);err.textContent=/0040/.test(er)?'Status switches on after the database update. Try again in a bit.':er;go.disabled=false;go.innerHTML=`${ic('send',16)} Post status`}}})}
+function loadChan(){if(CH.cbusy)return;CH.cbusy=1;const q=CH.cq;
+ fetch('/api/chat?discover=1&type=channel'+(q?'&q='+encodeURIComponent(q):''),{cache:'no-store'}).then(r=>r.json()).then(j=>{if(q!==CH.cq)return;CH.chd=j.groups||[]})
+ .catch(()=>{CH.chd=CH.chd||[]}).finally(()=>{CH.cbusy=0;const el=$('#chchan');if(el)el.innerHTML=chChanList()})}
+function chChanList(){if(!CH.chd)return '<div class="chskel"></div><div class="chskel"></div>';
+ const mine=new Set((CH.inbox||[]).map(c=>c.id)),l=CH.chd.filter(g=>!mine.has(g.id));
+ return l.length?l.map(g=>chDiscCard(g).replace('>Join<','>Follow<').replace(/Crypto<\/span>|Non-crypto<\/span>/,'Channel</span>').replace('commcat crypto','commcat chan').replace('commcat general','commcat chan')).join(''):`<div class="chempty sm"><b>${CH.cq?'No channels match “'+esc(CH.cq)+'”':'No channels yet'}</b><p>${CH.cq?'Try another name.':'Start one and post alpha, updates and calls to everyone who follows it.'}</p></div>`}
+function chNewChannel(){if(!chOn())return connectModal(chNewChannel);
+ modal('New channel','You post. Everyone who follows reads.',`<div class="chanhero">${ic('radio',26)}<p>Channels are one-way: only you and the admins you pick can post. Followers get a ping on every post.</p></div>
+ <div class="field"><label for="nct">Name</label><input id="nct" class="input" maxlength="48" placeholder="e.g. Morning Runners Alpha"></div>
+ <div class="field"><label for="nca">What will you post? <span class="hint" style="float:right">Optional</span></label><input id="nca" class="input" maxlength="160" placeholder="Calls, market notes, launch alerts"></div>
+ <div class="err" id="nce"></div><button class="btn primary block" id="nco" disabled>Create channel</button>`,
+ m=>{const t=$('#nct',m),go=$('#nco',m);t.oninput=()=>{go.disabled=!t.value.trim()};
+  go.onclick=()=>{go.disabled=true;go.textContent='Creating…';API('/api/chat',{body:{action:'create',kind:'channel',title:t.value.trim(),about:$('#nca',m).value.trim()}})
+   .then(j=>{closeModal();CH.inbox=null;CH.chd=null;CH.tab='channels';CH.showInfo=j.id;location.hash='#/messages/c-'+j.id;toast('Channel created')})
+   .catch(e=>{const er=String(e&&e.message||e);$('#nce',m).textContent=/0040/.test(er)?'Channels switch on after the database update. Try again in a bit.':chErr(e);go.disabled=false;go.textContent='Create channel'})}})}
 function chEmpty(kind){return `<div class="chempty"><span class="chmega" aria-hidden="true"><span class="mark"></span><i></i><i></i><i></i></span>
  ${kind==='private'?`<b>Your inner circle lives here</b><p>DM a caller before the crowd catches on, or spin up a private squad. Everything in here is encrypted.</p><div class="chcta"><button class="btn primary" data-cx="newdm">${ic('reply',16)} New message</button><button class="btn ghost" data-cx="newgroup" data-f="private">${ic('lock',16)} Private group</button></div>`
  :`<b>Find your trench</b><p>Public groups are open rooms around a token or a narrative. Drop a CA and it turns into a card anyone can call.</p>`}</div>`}
-function vInbox(){if(chOn()&&!CH.inbox&&!CH.ibusy)loadInbox();if(CH.tab==='public'&&!CH.disc&&!CH.dbusy)loadDisc();
- const top=`<div class="chtop">${chToggle()}<button class="chnew" data-cx="${CH.tab==='public'?'newgroup':'newmenu'}" data-f="${CH.tab}" aria-label="${CH.tab==='public'?'Start a public group':'New chat'}">${ic('plus',20)}</button></div>`;
+function vInbox(){if(chOn()&&!CH.inbox&&!CH.ibusy)loadInbox();if(CH.tab==='public'&&!CH.disc&&!CH.dbusy)loadDisc();if(CH.tab==='channels'&&!CH.chd&&!CH.cbusy)loadChan();
+ const nw=CH.tab==='public'?['newgroup','Start a public group']:CH.tab==='channels'?['newchan','Start a channel']:['newmenu','New chat'];
+ const top=`${statusStrip()}<div class="chtop">${chToggle()}<button class="chnew" data-cx="${nw[0]}" data-f="${CH.tab==='channels'?'':CH.tab}" aria-label="${nw[1]}">${ic('plus',20)}</button></div>`;
+ if(CH.tab==='channels'){const mine=(CH.inbox||[]).filter(c=>c.channel);
+  return top+`<div class="chsearch chsearchtop">${ic('search',17)}<input class="input" id="chcq" placeholder="Search channels" value="${esc(CH.cq)}" autocomplete="off"></div>
+  ${mine.length?`<div class="chsec">Your channels</div><div class="chlist">${mine.map(chRow).join('')}</div>`:''}
+  <div class="chsec">Discover<button class="btn sm primary" data-cx="newchan">${ic('plus',14)} Start one</button></div>
+  <div id="chchan">${chChanList()}</div>
+  <p class="chfoot">${ic('radio',13)} Channels are one-way. Only the owner and admins post; followers read and get a ping.</p>`}
  if(CH.tab==='private'){
   if(!chOn())return top+`<div class="chempty"><span class="chmega" aria-hidden="true"><span class="mark"></span><i></i><i></i><i></i></span><b>Sign in to chat</b><p>DMs and private groups are tied to your account and encrypted.</p><div class="chcta"><button class="btn primary" data-act="connect">Sign in</button></div></div>`;
   if(!CH.inbox)return top+(CH.ierr?`<div class="chempty sm"><b>Couldn’t load your chats</b><p>${esc(CH.ierr)}</p><div class="chcta"><button class="btn primary" data-cx="retry">Try again</button></div></div>`:'<div class="chskel"></div><div class="chskel"></div><div class="chskel"></div>');
   const l=CH.inbox.filter(c=>c.kind!=='public');
   return top+(l.length?`<div class="chlist">${l.map(chRow).join('')}</div>`:chEmpty('private'))+`<p class="chfoot">${ic('lock',13)} DMs and private groups are encrypted on Callit’s servers. Only members can open them.</p>`}
- const mine=(CH.inbox||[]).filter(c=>c.kind==='public');
+ const mine=(CH.inbox||[]).filter(c=>c.kind==='public'&&!c.channel);
  return top+`<div class="chsearch chsearchtop">${ic('search',17)}<input class="input" id="chq" placeholder="Search public groups" value="${esc(CH.dq)}" autocomplete="off"></div>
  ${mine.length?`<div class="chsec">Your groups</div><div class="chlist">${mine.map(chRow).join('')}</div>`:''}
  <div class="chsec">Discover<button class="btn sm primary" data-cx="newgroup" data-f="public">${ic('plus',14)} Start one</button></div>
@@ -3962,15 +4053,15 @@ function chReplyBar(id){const r=CH.reply[id];return `<div id="chreply"${r?'':' h
 function chComposer(id){const t=CH.th[id],c=t&&t.chat;if(!c)return '';
  if(!chOn())return `<div class="composer chcbar"><div class="grow"><b>Sign in to chat</b><div class="hint">${c.kind==='public'?'Anyone can read. Sign in to talk.':''}</div></div><button class="btn primary" data-act="connect">Sign in</button></div>`;
  if(c.kind==='public'&&!c.role)return `<div class="composer chcbar"><div class="grow"><b>${esc(c.title||'Public group')}</b><div class="hint">${fmtK(c.members||0)} members · guarded</div></div><button class="btn primary" data-cx="join" data-f="${id}">${ic('plus',16)} Join group</button></div>`;
- if(c.adminsOnly&&c.kind!=='dm'&&c.role!=='owner'&&c.role!=='admin')return `<div class="composer chcbar chlocked">${ic('shield',16)}<div class="grow"><b>Only admins can send messages</b><div class="hint">You can still read, call and drop reactions in DMs.</div></div></div>`;
+ if(c.adminsOnly&&c.kind!=='dm'&&c.role!=='owner'&&c.role!=='admin')return `<div class="composer chcbar chlocked">${ic('shield',16)}<div class="grow"><b>${c.channel?'This is a channel':'Only admins can send messages'}</b><div class="hint">${c.channel?'Only the owner and admins post here. You get a ping on every post unless you mute it.':'You can still read, call and drop reactions in DMs.'}</div></div></div>`;
  const ph=c.kind==='dm'?`Message ${c.peer?'@'+c.peer.handle:''}`:c.kind==='private'?'Message the squad':'Say it in public. Drop a CA';
  return `<div class="composer chcomp">${chReplyBar(id)}<div class="chcrow"><button class="chtool chlogo" data-cx="attach" data-f="${id}" aria-label="Send a photo or file"><span class="mark" aria-hidden="true"></span><i class="chplus" aria-hidden="true">${ic('plus',11)}</i></button><div class="chfield"><textarea id="chin" class="input" rows="1" maxlength="1000" placeholder="${esc(ph)}" data-f="${id}">${esc(CH.draft[id]||'')}</textarea>
  <button class="chmic" data-cx="voice" data-f="${id}" aria-label="Record a voice note">${ic('mic',19)}</button></div>
  <button class="chsend chplane" data-cx="send" data-f="${id}" aria-label="Send">${ic('send',21)}</button></div><div class="chrec" id="chrec" hidden></div></div>`}
 function vThread(id){const t=chThread(id);if(!t.chat&&!t.busy&&!t.err)loadThread(id);
- if(t.err&&!t.chat)return `<div class="chempty"><b>${esc(t.err)}</b><p>${t.err.includes('invite')?'Ask a member for a fresh link.':''}</p><div class="chcta"><a class="btn primary" href="#/messages">Back to messages</a></div></div>`;
+ if(t.err&&!t.chat)return `<div class="chempty"><b>${esc(t.err)}</b><p>${t.err.includes('invite')?'Ask a member for a fresh link.':''}</p><div class="chcta"><a class="btn primary" href="#/messages">Back to chat</a></div></div>`;
  if(!t.chat)return `<div class="rhead chhead"><span class="chskel av"></span><div class="grow"><span class="chskel ln"></span></div></div><div class="msgs chmsgs"><div class="chskel"></div><div class="chskel r"></div><div class="chskel"></div></div>`;
- const c=t.chat,sub=c.kind==='dm'?(c.peer?`@${esc(c.peer.handle)} · ${ic('lock',11)} encrypted`:''):c.kind==='private'?`${fmtK(c.members)} members · ${ic('lock',11)} encrypted`:`${fmtK(c.members)} members · ${ic('shield',11)} guarded`;
+ const c=t.chat,sub=c.kind==='dm'?(c.peer?`@${esc(c.peer.handle)} · ${ic('lock',11)} encrypted`:''):c.kind==='private'?`${fmtK(c.members)} members · ${ic('lock',11)} encrypted`:c.channel?`${fmtK(c.members)} follower${c.members===1?'':'s'} · ${ic('radio',11)} channel`:`${fmtK(c.members)} members · ${ic('shield',11)} guarded`;
  const link=c.kind==='dm'&&c.peer?`#/profile/${esc(c.peer.handle)}`:'';
  return `<div class="rhead chhead"><button class="chheadav" data-cx="info" data-f="${id}" aria-label="Chat settings">${chSig(c)}</button><div class="grow chheadt" data-cx="info" data-f="${id}"><b>${esc(chName(c))}</b><div class="hint chsub">${sub}</div></div>
  ${c.mint&&T[c.mint]?`<a class="btn sm ghost" href="#/token/${c.mint}">$${esc(T[c.mint].sym)}</a>`:''}${chOn()&&c.role?`<div class="chcallbtns"><button class="ib chib" data-cx="call" data-f="${id}" data-k="audio" aria-label="Voice call" title="Voice call">${ic('phone',20)}</button><button class="ib chib" data-cx="call" data-f="${id}" data-k="video" aria-label="Video call" title="Video call">${ic('vcam',21)}</button></div>`:''}<button class="ib chib" data-cx="info" data-f="${id}" aria-label="Chat details">${ic('info',20)}</button></div>
@@ -3978,7 +4069,7 @@ function vThread(id){const t=chThread(id);if(!t.chat&&!t.busy&&!t.err)loadThread
 function vJoin(code){const g=CH.inv[code];
  if(!g){fetch('/api/chat?invite='+encodeURIComponent(code),{cache:'no-store'}).then(r=>r.json().then(j=>({ok:r.ok,j}))).then(({ok,j})=>{CH.inv[code]=ok?j.group:{err:chErr(j.error)};chPaint()}).catch(()=>{CH.inv[code]={err:'Couldn’t open this invite'};chPaint()});
   return '<div class="chinvite"><div class="chskel big"></div></div>'}
- if(g.err)return `<div class="chempty"><b>${esc(g.err)}</b><div class="chcta"><a class="btn primary" href="#/messages">Back to messages</a></div></div>`;
+ if(g.err)return `<div class="chempty"><b>${esc(g.err)}</b><div class="chcta"><a class="btn primary" href="#/messages">Back to chat</a></div></div>`;
  return `<div class="chinvite"><div class="chicard">${chSig(g,'xl')}<span class="chikind">${g.kind==='public'?ic('shield',13)+' Public · guarded':ic('lock',13)+' Private · encrypted'}</span>
  <h2>${esc(g.title||'Group')}</h2>${g.about?`<p>${esc(g.about)}</p>`:''}<span class="hint num">${ic('users',13)} ${fmtK(g.members||0)} members</span>
  <button class="btn primary block lg" data-cx="${chOn()?'joincode':'signjoin'}" data-f="${esc(code)}">You’re invited · Join</button></div></div>`}
@@ -4162,7 +4253,9 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-cx]');if(!
  const ln=e.target.closest('a,button');if(ln&&ln!==b&&b.contains(ln))return; // links inside a bubble still work
  if(b.tagName==='BUTTON'||b.tagName==='A')e.preventDefault();e.stopPropagation();
  const go={
-  tab:()=>{if(CH.tab===f)return;CH.tab=f;try{localStorage.setItem('callit.ctab',f)}catch(_){}const tg=$('.chtop .ctog');if(tg){tg.dataset.on=f;tg.querySelectorAll('[data-cx="tab"]').forEach(x=>{x.classList.toggle('on',x.dataset.f===f);x.setAttribute('aria-selected',x.dataset.f===f)})}setTimeout(render,180)},
+  tab:()=>{if(CH.tab===f)return;CH.tab=f;try{localStorage.setItem('callit.ctab',f)}catch(_){}const tg=b.closest('.chseg');if(tg){const bs=[...tg.querySelectorAll('[data-cx="tab"]')];tg.style.setProperty('--i',Math.max(0,bs.indexOf(b)));bs.forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-selected',x===b)})}setTimeout(()=>{if(document.getElementById('chdock')&&b.closest('#chdock'))drawDock();else render()},180)},
+  stview:()=>stOpen(f),stnew:stNew,
+  newchan:()=>{closeModal();setTimeout(chNewChannel,10)},
   retry:()=>{CH.ierr='';loadInbox();render()},
   newmenu:chNewMenu,newdm:()=>{closeModal();setTimeout(chNewDM,10)},newgroup:()=>{closeModal();setTimeout(()=>chNewGroup(f),10)},
   open:()=>{location.hash='#/messages/c-'+f},
@@ -4197,6 +4290,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-cx]');if(!
   ban:()=>{const h=b.dataset.h;if(!confirm(`Remove @${h} from this group? They won’t be able to rejoin.`))return;chPost({action:'ban',id:f,handle:h}).then(()=>{const t=CH.th[f];t.people=t.people.filter(p=>p.handle!==h);t.chat.members--;closeModal();chInfo(f);toast(`@${h} removed`)}).catch(er=>toast(chErr(er)))}
  }[a];go&&go()},true);
 document.addEventListener('input',e=>{const t=e.target;if(t.id==='chin'){CH.draft[t.dataset.f]=t.value;chGrow(t)}
+ else if(t.id==='chcq'){clearTimeout(CH.qt);CH.qt=setTimeout(()=>{CH.cq=t.value.replace(/[^A-Za-z0-9_ $]/g,'').trim();CH.chd=null;loadChan()},300)}
  else if(t.id==='chq'){clearTimeout(CH.qt);CH.qt=setTimeout(()=>{CH.dq=t.value.replace(/[^A-Za-z0-9_ $]/g,'').trim();CH.disc=null;loadDisc()},300)}});
 document.addEventListener('keydown',e=>{if(e.target.id!=='chin'||e.key!=='Enter'||e.shiftKey||e.isComposing)return;if(isPhone())return;e.preventDefault();chSend(e.target.dataset.f)});
 /* Live: open chat every 2.5s, inbox every 10s, the nav badge every 30s. Paused when the tab is hidden. */

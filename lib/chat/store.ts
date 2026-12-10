@@ -9,7 +9,7 @@ export type ChatRow = {
   id: string; kind: Kind; title: string | null; about: string | null; avatar_url: string | null; mint: string | null;
   owner_id: string | null; invite_code: string | null; member_count: number; last_at: string; created_at: string;
   admins_only?: boolean; // migration 0014
-  category?: 'crypto' | 'general' | null; // migration 0030 (public groups = Communities)
+  category?: 'crypto' | 'general' | 'channel' | null; // migration 0030 (public groups = Communities)
 };
 export type Person = { handle: string; name: string | null; avatar: string | null };
 
