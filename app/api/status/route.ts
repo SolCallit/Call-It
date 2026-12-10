@@ -14,6 +14,8 @@ type Row = { id: string; profile_id: string; kind: 'text' | 'image'; body: strin
 /**
  * GET /api/status   every live status (last 24h), grouped by person.
  *   Yours first, then people you follow, then everyone else; unseen before seen.
+ *   Only mutuals (you follow them and they follow you) get the content. Everyone else gets a
+ *   locked entry: who has a live status and how many, never what's in it.
  */
 export async function GET(req: Request) {
   const db = dbOrNull();
@@ -34,13 +36,19 @@ export async function GET(req: Request) {
     for (const p of (ps || []) as { id: string; handle: string; display_name: string | null; avatar_url: string | null }[]) prof.set(p.id, { handle: p.handle, display_name: p.display_name, avatar_url: p.avatar_url });
   }
   for (const r of raw) r.profiles = prof.get(r.profile_id) || null;
-  const seen = new Set<string>(), follows = new Set<string>(), views: Record<string, number> = {};
+  const seen = new Set<string>(), follows = new Set<string>(), fans = new Set<string>(), views: Record<string, number> = {};
   if (me) {
-    const { data: f } = await db.from('follows').select('target_handle').eq('profile_id', me.id);
+    const [{ data: f }, { data: back }] = await Promise.all([
+      db.from('follows').select('target_handle').eq('profile_id', me.id),
+      pids.length ? db.from('follows').select('profile_id, target_handle').in('profile_id', pids) : Promise.resolve({ data: [] as { profile_id: string; target_handle: string }[] }),
+    ]);
     for (const x of f || []) follows.add(String(x.target_handle).toLowerCase());
+    const mh = me.handle.toLowerCase();
+    for (const x of (back || []) as { profile_id: string; target_handle: string }[]) if (String(x.target_handle).toLowerCase() === mh) fans.add(x.profile_id);
   }
-  // Private statuses: only the poster and people who follow them.
-  const rows = raw.filter((r) => r.profiles && (r.audience !== 'followers' || (me && (r.profile_id === me.id || follows.has(r.profiles.handle.toLowerCase())))));
+  const mutual = (r: Row) => !!me && (r.profile_id === me.id || (follows.has(r.profiles!.handle.toLowerCase()) && fans.has(r.profile_id)));
+  const all = raw.filter((r) => r.profiles);
+  const rows = all.filter(mutual);
   const ids = rows.map((r) => r.id);
   if (me && ids.length) {
     const { data: v } = await db.from('status_views').select('status_id').eq('profile_id', me.id).in('status_id', ids);
@@ -64,7 +72,17 @@ export async function GET(req: Request) {
   }
   const people = [...by.values()].sort((a, b) =>
     Number(b.mine) - Number(a.mine) || Number(b.unseen > 0) - Number(a.unseen > 0) || Number(b.follow) - Number(a.follow) || b.last.localeCompare(a.last));
-  return NextResponse.json({ people: people.slice(0, 80) }, nocache);
+  // Locked: live statuses you can't open yet. Count and time only.
+  const lk = new Map<string, { handle: string; name: string | null; avatar: string | null; locked: true; follow: boolean; followsYou: boolean; n: number; last: string; items: []; unseen: 0 }>();
+  for (const r of all) {
+    if (mutual(r)) continue;
+    const p = r.profiles!;
+    let g = lk.get(r.profile_id);
+    if (!g) lk.set(r.profile_id, (g = { handle: p.handle, name: p.display_name, avatar: p.avatar_url, locked: true, follow: follows.has(p.handle.toLowerCase()), followsYou: fans.has(r.profile_id), n: 0, last: r.created_at, items: [], unseen: 0 }));
+    g.n++; g.last = r.created_at;
+  }
+  const locked = [...lk.values()].sort((a, b) => Number(b.follow || b.followsYou) - Number(a.follow || a.followsYou) || b.last.localeCompare(a.last));
+  return NextResponse.json({ people: [...people.slice(0, 80), ...locked.slice(0, 80)] }, nocache);
 }
 
 /**

@@ -1986,3 +1986,21 @@ body{--pg:color-mix(in srgb,var(--text) 5%,var(--bg))}
 
 /* Story ring on feed avatars: keep the photo where it was (the ring sits in the gutter) */
 .pav .stmini{margin:-2.5px}
+
+/* Status: mutuals only. Locked rings are dim with a lock; tapping opens the person's status page. */
+.stmini.lk::before{background:color-mix(in srgb,var(--text) 22%,transparent)}
+.stc.lk .string::before{background:color-mix(in srgb,var(--text) 22%,transparent)!important;animation:none!important}
+.stc.lk .stavi,.stmini.lk .av{filter:saturate(.75) brightness(.9)}
+.stlk{position:absolute;right:-2px;bottom:-2px;display:grid;place-items:center;width:16px;height:16px;border-radius:50%;background:#12304a;color:#cfe6ff;border:2px solid var(--bg);z-index:2;font-style:normal}
+.string .stlk{width:22px;height:22px;right:0;bottom:0}
+.stpage,.stlock{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:28px 12px 18px}
+.stlock{padding:6px 4px 2px}
+.stpage h2{margin:10px 0 0;font-size:20px}
+.stpage p,.stlock p{max-width:340px;margin:10px 0 4px;line-height:1.5}
+.string.lkbig{width:96px;height:96px}
+.string.lkbig .stavi{width:84px;height:84px;font-size:28px}
+.string.lkbig::before{content:"";position:absolute;inset:0;border-radius:50%;z-index:-1;background:color-mix(in srgb,var(--text) 22%,transparent)}
+.string.lkbig.open::before{background:conic-gradient(from 210deg,#2f6bff,#7cc4ff,#ffffff,#7cc4ff,#2f6bff);animation:cstspin 4s linear infinite}
+.string.lkbig::after{content:"";position:absolute;inset:3px;border-radius:50%;z-index:-1;background:var(--bg)}
+.string.lkbig .stlk{width:30px;height:30px;right:2px;bottom:2px;border-width:3px}
+.stlockb{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:10px}

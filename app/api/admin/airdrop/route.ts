@@ -3,6 +3,7 @@ import { requireAdmin } from '@/lib/db/admin';
 import { json } from '@/lib/db/me';
 import { CALL_MINT, type Pool } from '@/lib/airdrop/config';
 import { claimUrl } from '@/lib/airdrop/claim';
+import { boostByWallet, boosted, BOOST } from '@/lib/airdrop/boost';
 
 export const dynamic = 'force-dynamic';
 
@@ -25,15 +26,17 @@ export async function GET(req: Request) {
   const sp = new URL(req.url).searchParams;
   const { data, error } = await db.from('airdrop_allocations').select('wallet, pool, tokens').limit(50000);
   if (error) return json({ error: /does not exist|42P01/.test(error.message) ? 'Run migration 0027 (airdrop) first.' : 'db_read', detail: error.message }, 500);
-  const rows = (data || []) as Row[];
+  // Premium boost baked into every total and CSV; base is kept for the "extra to fund" line.
+  const bw = await boostByWallet(db).catch(() => new Map<string, number>());
+  const rows = ((data || []) as Row[]).map((r) => ({ ...r, base: Number(r.tokens), tokens: boosted(Number(r.tokens), bw.get(r.wallet)) }));
 
   const want = sp.get('csv');
   if (!want) {
     const pools = POOLS.map((p) => {
       const r = rows.filter((x) => x.pool === p);
-      return { pool: p, wallets: new Set(r.map((x) => x.wallet)).size, tokens: r.reduce((s, x) => s + Number(x.tokens), 0), claimUrl: claimUrl(p) };
+      return { pool: p, wallets: new Set(r.map((x) => x.wallet)).size, tokens: r.reduce((s, x) => s + Number(x.tokens), 0), boostExtra: r.reduce((s, x) => s + x.tokens - x.base, 0), claimUrl: claimUrl(p) };
     });
-    return json({ mint: CALL_MINT || null, decimals: DECIMALS(), pools, total: pools.reduce((s, p) => s + p.tokens, 0) });
+    return json({ mint: CALL_MINT || null, decimals: DECIMALS(), pools, total: pools.reduce((s, p) => s + p.tokens, 0), boost: { ...BOOST(), wallets: bw.size, extra: pools.reduce((s, p) => s + p.boostExtra, 0) } });
   }
 
   const pick = want === 'all' ? rows : rows.filter((x) => x.pool === want);
