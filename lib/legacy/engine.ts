@@ -915,7 +915,7 @@ function vHome(){let list=calls.filter(k=>visible(k)&&(S.cat==='all'||catOf(k)==
  if(S.tab==='watchlist')return homeTabs()+vWatch();
  return `${homeTabs()}
  <div class="newpill" id="newpill">${S.queued.length&&S.tab==='foryou'?newPill():''}</div>
- ${S.tab==='foryou'&&(S.cat==='meme'||S.cat==='all')?callStories():''}
+ ${S.tab==='foryou'?callStories():''}
  ${S.tab==='foryou'&&(S.cat==='meme'||S.cat==='all')?topTrades():''}
  ${S.tab==='foryou'?fbStrip()+pinnedPost():''}
  <div id="feed">${(S.tab==='foryou'?withAds(list):list.map(post).join(''))||empty}</div>`}
@@ -2130,7 +2130,7 @@ function vProfile(h){if(!h&&S.connected)h=S.me;if(h&&h===S.me&&realAuth()&&Date.
  const mine=calls.filter(k=>k.c===h),me=h===S.me,r=rankOf(h),f=S.following.has(h);
  const pb=PUB[h]&&!PUB[h].pending?PUB[h]:null,P=me?PROF:pubP(h),nm=P.name||DN[h]||h,fg=me?S.following.size:pb?pb.following:c.real?0:followingOf(h).length,fr=me?(S.followers!=null?S.followers:0):pb?pb.followers:c.real?0:c.followers+(f?1:0);
  return `<div class="banner" style="${bannerBg(h)}">${me?`<button class="bnadd" data-act="editprof" data-f="banner" aria-label="${PROF.banner?'Change':'Add a'} banner">${ic('camera',20)}<span>${PROF.banner?'Change banner':'Add a banner'}</span></button>`:''}</div>
- <div class="phero"><div class="top"><button class="avwrap avbtn" data-act="viewav" data-h="${esc(h)}" aria-label="View profile photo">${avatar(h,'lg')}${r&&r<=3?`<span class="rkbadge">#${r}</span>`:''}</button>${me?'<span style="display:flex;gap:8px"><button class="ib" data-act="shprof" data-h="'+esc(h)+'" aria-label="Share your profile">'+ic('share',18)+'</button>'+(isPrem(S.me)?'<a class="btn sm premp on" href="#/premium">'+ic('verified',15)+' Premium</a>':'<a class="btn sm premp" href="#/premium">'+ic('verified',15)+' Premium</a>')+'<button class="btn sm editp" data-act="editprof">'+ic('pen',15)+' Edit profile</button></span>':`<span style="display:flex;gap:8px"><button class="ib" data-act="shprof" data-h="${esc(h)}" aria-label="Share ${esc(h)}'s profile">${ic('share',18)}</button><button class="ib" data-act="profmenu" data-h="${h}" aria-label="More options for ${esc(h)}">${ic('more',18)}</button><button class="ib" data-act="dm" data-h="${h}" aria-label="Message ${esc(h)}">${ic('messages',18)}</button>${f&&S.connected?ubellBtn(h):''}<button class="btn sm ${f?'ghost':'primary'}" data-act="follow" data-h="${h}">${f?'Following':'Follow'}</button></span>`}</div>
+ <div class="phero"><div class="top">${(()=>{loadStatus();const sp=(STA.d||[]).find(p=>p.handle===h);return sp?`<button class="avwrap avbtn pfst${sp.unseen?' new':''}" data-cx="stview" data-f="${esc(h)}" aria-label="View @${esc(h)}’s status">`:`<button class="avwrap avbtn" data-act="viewav" data-h="${esc(h)}" aria-label="View profile photo">`})()}${avatar(h,'lg')}${r&&r<=3?`<span class="rkbadge">#${r}</span>`:''}</button>${me?'<span style="display:flex;gap:8px"><button class="ib" data-act="shprof" data-h="'+esc(h)+'" aria-label="Share your profile">'+ic('share',18)+'</button>'+(isPrem(S.me)?'<a class="btn sm premp on" href="#/premium">'+ic('verified',15)+' Premium</a>':'<a class="btn sm premp" href="#/premium">'+ic('verified',15)+' Premium</a>')+'<button class="btn sm editp" data-act="editprof">'+ic('pen',15)+' Edit profile</button></span>':`<span style="display:flex;gap:8px"><button class="ib" data-act="shprof" data-h="${esc(h)}" aria-label="Share ${esc(h)}'s profile">${ic('share',18)}</button><button class="ib" data-act="profmenu" data-h="${h}" aria-label="More options for ${esc(h)}">${ic('more',18)}</button><button class="ib" data-act="dm" data-h="${h}" aria-label="Message ${esc(h)}">${ic('messages',18)}</button>${f&&S.connected?ubellBtn(h):''}<button class="btn sm ${f?'ghost':'primary'}" data-act="follow" data-h="${h}">${f?'Following':'Follow'}</button></span>`}</div>
  <div class="pname2"><b class="h2">${esc(nm)}</b>${vbadge(h)}${r?`<span class="rk">${ic('leaderboard',13)} Rank #${r}</span>`:''}</div><div class="muted">@${esc(h)}</div>${PUB[h]&&PUB[h].banned_at?`<div class="fblocked"${h===S.me?' data-act="blockedinfo" role="button"':''}>${ic('shield',14)} Blocked for farming · record frozen</div>`:''}
  ${P.bio?`<p class="pbio">${esc(P.bio)}</p>`:me?`<p class="pbio muted">Add a bio so people know what you call. <button class="lnk" data-act="editprof" style="padding:0">Add bio</button></p>`:''}
  <div class="pmeta">${P.web?`<a href="${esc(/^https?:/.test(P.web)?P.web:'https://'+P.web)}" target="_blank" rel="noopener">${ic('globe',15)} ${esc(P.web.replace(/^https?:\/\//,''))}</a>`:''}${P.x?`<a href="https://x.com/${esc(P.x.replace('@',''))}" target="_blank" rel="noopener">${ic('xlogo',14)} @${esc(P.x.replace('@',''))}</a>`:''}<span>${ic('wallet',15)} ${me&&S.addr?short(S.addr):'Solana caller'}</span></div>
@@ -2419,7 +2419,7 @@ function siFb(id,r){const m=AST.msgs.find(x=>x.logId===id);if(!m||m.fb)return;m.
 
 /* ---------- chrome ---------- */
 /* One tray, no Features/Products split. Messages and News sit right under Home. */
-const NAV_A=[['home','Home'],['market','Market'],['messages','Chat'],['defi','DeFi'],['callerboard','Callerboard'],['airdrop','Airdrop'],['news','News'],['you','You'],['assistant','SI Assistant'],['bookmarks','Bookmarks'],['lists','Lists'],['promote','Promote'],['feedback','Feedback'],['about','About'],['settings','Settings']]; // Bot hidden until the new Telegram is set up
+const NAV_A=[['home','Feed'],['market','Market'],['messages','Chat'],['defi','DeFi'],['callerboard','Callerboard'],['airdrop','Airdrop'],['news','News'],['you','You'],['assistant','SI Assistant'],['bookmarks','Bookmarks'],['lists','Lists'],['promote','Promote'],['feedback','Feedback'],['about','About'],['settings','Settings']]; // Bot hidden until the new Telegram is set up
 const NAV_B=[];
 const TITLES=Object.fromEntries([...NAV_A,...NAV_B,['notifications','Notifications'],['bookmarks','Bookmarks'],['token','Token'],['community','Community'],['post','Post'],['premium','Premium'],['messages','Chat'],['admin','Admin'],['tag','Tag'],['alerts','Alerts'],['legal','Legal'],['profile','Profile'],['quotes','Quotes'],['docs','Docs'],['transparency','Transparency']]);
 P.airdrop='<path d="M12 3a7 7 0 0 0-7 7h14a7 7 0 0 0-7-7z"/><path d="M5 10l7 7 7-7"/><path d="M12 10v7"/><rect x="9.5" y="17" width="5" height="4" rx="1"/>';P.lists=P.list;P.defi='<circle cx="12" cy="12" r="8.5"/><path d="M8 10h8l-2.5-2.5M16 14H8l2.5 2.5"/>';P.callerboard=P.leaderboard;P.you=P.profile;P.radio='<circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19 5a10 10 0 0 1 0 14M5 19A10 10 0 0 1 5 5"/>';
@@ -2441,10 +2441,10 @@ function chrome(route){const link=([k,l])=>`<a href="#/${k}" class="${route===k?
   <button class="ib hbell${route==='notifications'?' on':''}" data-act="notifs" aria-label="Notifications${unreadN()?`, ${unreadN()} new`:''}"><span class="nbadge">${ic('bell')}${unreadN()?`<i>${unreadN()}</i>`:''}</span></button><button class="ib" data-act="theme" aria-label="Switch theme">${ic('sun')}</button>`;
  syncTray();
  {let bt=$('#btabs');if(!bt){bt=document.createElement('nav');bt.id='btabs';bt.className='btabs';bt.setAttribute('aria-label','Main');document.body.appendChild(bt)}
-  bt.innerHTML=[['home','Home','home'],['market','Market','market'],['defi','DeFi','defi'],['callerboard','Callerboard','leaderboard'],['you','You','profile']].map(([h,l,i])=>{const on=route===h;
+  bt.innerHTML=[['home','Feed','home'],['market','Market','market'],['defi','DeFi','defi'],['callerboard','Callerboard','leaderboard'],['you','You','profile']].map(([h,l,i])=>{const on=route===h;
    return `<a href="#/${h}" class="${on?'on':''}" aria-label="${l}">${h==='you'&&S.connected?avatar(S.me,'btav'):ic(i,23)}<span>${l}</span></a>`}).join('')}
  mfabSync(route);drawDock();
- $('#title').textContent=TITLES[route]||'Home';{const u=$('#upg'),on=isPrem(S.me);u.hidden=true;u.classList.toggle('on',!!on);u.innerHTML=`${ic('verified',18)}<span>Premium</span>`}const bk=$('#back');bk.hidden=route==='home';bk.innerHTML=ic('back',20);
+ $('#title').textContent=TITLES[route]||'Feed';{const u=$('#upg'),on=isPrem(S.me);u.hidden=true;u.classList.toggle('on',!!on);u.innerHTML=`${ic('verified',18)}<span>Premium</span>`}const bk=$('#back');bk.hidden=route==='home';bk.innerHTML=ic('back',20);
  // phones: the side tray is hidden, so the logo in the header opens it (like X's avatar menu)
  if(!$('#mmenu')){const mm=document.createElement('button');mm.id='mmenu';mm.className='mmenu';mm.dataset.act='collapse';mm.setAttribute('aria-label','Open menu');mm.innerHTML='<span class="mark" aria-hidden="true"></span>';$('.hdr').prepend(mm)}}
 
@@ -3433,6 +3433,25 @@ function topTradeCards(){const list=topTradeList(),key=x=>x.h+'|'+x.t.key,out=li
 function callStories(){const seen=new Set(),l=calls.filter(k=>visible(k)&&k.t&&!k.sponsored&&(!k.at||Date.now()-k.at<WEEK)&&nums(k)).map(k=>({k,n:nums(k)})).sort((a,b)=>b.n.p-a.n.p).filter(x=>!seen.has(x.k.t)&&!!seen.add(x.k.t)).slice(0,14);
  if(!l.length)return '';
  return `<div class="cstories" role="list" aria-label="Top calls this week">${l.map(({k,n},i)=>`<a class="cst ${n.up?'up':'down'}" role="listitem" href="#/post/${k.id}" style="--d:${(i*0.06).toFixed(2)}s" title="@${esc(k.c)} called $${esc(symOf(k.t))}"><span class="cstring"><span class="cstin">${tokav(k.t)}</span><span class="cstav">${avatar(k.c)}</span></span><b class="num">${fmtPct(n.p)}</b><span class="cstsym">$${esc(symOf(k.t))}</span></a>`).join('')}</div>`}
+/* Tapping a top-call circle: 15 seconds celebrating the call (gain, X, volume it brought in), then the call itself. */
+const CELEB={t:0,el:null};
+function celebrate(id){const k=calls.find(c=>String(c.id)===String(id)),n=k&&nums(k);if(!k||!n){location.hash='#/post/'+id;return}
+ clearTimeout(CELEB.t);if(CELEB.el)CELEB.el.remove();const x=n.mc/k.entry,sym=symOf(k.t),go=()=>{clearTimeout(CELEB.t);if(CELEB.el){CELEB.el.remove();CELEB.el=null}document.removeEventListener('keydown',ck);location.hash='#/post/'+k.id};
+ const ck=e=>{if(e.key==='Escape'||e.key==='Enter')go()};
+ const conf=Array.from({length:36},(_,i)=>`<i style="--x:${(Math.random()*100).toFixed(1)}%;--d:${(Math.random()*2.4).toFixed(2)}s;--t:${(2.6+Math.random()*2.4).toFixed(2)}s;--r:${Math.round(Math.random()*360)}deg;--c:${['#7cc4ff','#2f6bff','#ffffff','#3ddc97','#f5b301'][i%5]}"></i>`).join('');
+ const el=document.createElement('div');el.className='celeb'+(n.up?'':' down');el.setAttribute('role','dialog');el.setAttribute('aria-label',`@${k.c} called $${sym}`);
+ el.innerHTML=`<div class="celconf" aria-hidden="true">${n.up?conf:''}</div><div class="celbar"><b></b></div>
+ <div class="celin"><span class="celtag">${ic('crown',14)} Top call this week</span>
+ <div class="celring"><span class="celtok">${tokav(k.t)}</span><span class="celav">${avatar(k.c,'md')}</span></div>
+ <p class="celwho"><b>@${esc(k.c)}</b> called <b>$${esc(sym)}</b></p>
+ <div class="celpct num">${n.up?'+':''}${fmtPct(n.p).replace(/^\+/,'')}</div>
+ <div class="celx num">${x>=10?x.toFixed(0):x.toFixed(x>=2?1:2)}<small>X</small></div>
+ <div class="celstats"><div><span>Called at</span><b class="num">${fmtUsd(k.entry)}</b></div><div><span>Now</span><b class="num">${fmtUsd(n.mc)}</b></div><div><span>Volume brought in</span><b class="num">${k.brought&&k.brought.usd?`${fmtUsd(k.brought.usd)}<small>${k.brought.buyers} buyer${k.brought.buyers===1?'':'s'}</small>`:'$0'}</b></div></div>
+ <div class="celacts"><button class="btn primary lg" data-cel="go">See the call ${ic('chev',16)}</button></div></div>`;
+ document.body.appendChild(el);CELEB.el=el;document.addEventListener('keydown',ck);
+ el.addEventListener('click',e=>{if(e.target.closest('[data-cel="go"]'))go()});
+ CELEB.t=setTimeout(go,15000)}
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a.cst[href^="#/post/"]');if(!a||e.metaKey||e.ctrlKey)return;e.preventDefault();celebrate(a.getAttribute('href').slice(7))},true);
 function topTrades(){loadTopTrades();const c=topTradeCards();return c.length?strip('stt','Top 10 traders this week','Largest realized wins in the trenches. Live ranks.',c,1):''}
 /* Re-rank both strips every 15s while they're on screen. */
 setInterval(()=>{if(document.hidden)return;if(document.getElementById('stc'))refreshStrip('stc',topCallCards());if(document.getElementById('stt')){loadTopTrades();refreshStrip('stt',topTradeCards())}},15000);
@@ -3896,7 +3915,8 @@ const ST_BG=[['#0b1f4d','#2f6bff'],['#1b1446','#7c3aed'],['#06363a','#14b8a6'],[
 const stBg=i=>{const [a,b]=ST_BG[i]||ST_BG[0];return `radial-gradient(120% 90% at 85% 0%,${b}cc,transparent 60%),linear-gradient(160deg,${a},${b})`};
 const stAv=(p,cls='')=>p.avatar?`<span class="av ${cls}" style="background:#0B1B27 url(${esc(p.avatar)}) center/cover" role="img" aria-label="${esc(p.handle)}"></span>`:avatar(p.handle,cls);
 function loadStatus(force){if(STA.busy||(!force&&STA.d&&Date.now()-STA.at<45e3))return;STA.busy=1;
- API('/api/status').then(j=>{STA.d=j.people||[];STA.pending=!!j.pending;STA.at=Date.now()}).catch(()=>{STA.d=STA.d||[]}).finally(()=>{STA.busy=0;document.querySelectorAll('.ststrip').forEach(el=>{el.outerHTML=statusStrip()})})}
+ const first=!STA.d,had=JSON.stringify((STA.d||[]).map(p=>p.handle+p.unseen));API('/api/status').then(j=>{STA.d=j.people||[];STA.pending=!!j.pending;STA.at=Date.now()}).catch(()=>{STA.d=STA.d||[]}).finally(()=>{STA.busy=0;document.querySelectorAll('.ststrip').forEach(el=>{el.outerHTML=statusStrip()});
+  if((first||had!==JSON.stringify(STA.d.map(p=>p.handle+p.unseen)))&&['profile','you'].includes(currentRoute())&&!STV.el&&!document.querySelector('#modal .modal'))render()})}
 function statusStrip(){loadStatus();const L=STA.d,mine=L&&L.find(p=>p.mine),others=(L||[]).filter(p=>!p.mine);
  const me=S.connected&&S.me?avatar(S.me,'stavi'):`<span class="av stavi stnone">${ic('profile',22)}</span>`;
  const add=`<button class="stc me${mine?' has':''}" data-cx="${mine?'stview':'stnew'}" data-f="${mine?esc(mine.handle):''}" role="listitem"><span class="string${mine?' seen':''}">${me}<span class="stplus" data-cx="stnew" title="New status">${ic('plus',13)}</span></span><b>${mine?'My status':'Add status'}</b></button>`;
@@ -3906,7 +3926,7 @@ function statusStrip(){loadStatus();const L=STA.d,mine=L&&L.find(p=>p.mine),othe
 /* Viewer: full screen, bars on top, tap right for next, left for back, hold to pause. */
 const STV={p:0,i:0,t:0,left:0,start:0,el:null,del:0};
 function stOpen(h){const L=STA.d||[],p=L.findIndex(x=>x.handle===h);if(p<0)return;STV.p=p;const g=L[p];STV.i=Math.max(0,g.items.findIndex(x=>!x.seen));stShow()}
-function stClose(){clearTimeout(STV.t);if(STV.el){STV.el.remove();STV.el=null}document.removeEventListener('keydown',stKey);document.querySelectorAll('.ststrip').forEach(el=>{el.outerHTML=statusStrip()})}
+function stClose(){clearTimeout(STV.t);if(STV.el){STV.el.remove();STV.el=null}document.removeEventListener('keydown',stKey);document.querySelectorAll('.ststrip').forEach(el=>{el.outerHTML=statusStrip()});if(['profile','you'].includes(currentRoute()))render()}
 function stKey(e){if(e.key==='Escape')stClose();else if(e.key==='ArrowRight')stStep(1);else if(e.key==='ArrowLeft')stStep(-1)}
 function stStep(d){const L=STA.d||[],g=L[STV.p];if(!g)return stClose();STV.del=0;
  if(d>0){if(STV.i<g.items.length-1)STV.i++;else if(STV.p<L.length-1){STV.p++;STV.i=Math.max(0,L[STV.p].items.findIndex(x=>!x.seen))}else return stClose()}
