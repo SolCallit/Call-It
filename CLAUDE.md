@@ -112,6 +112,15 @@ Callit sits behind Vercel's CDN. A route is cached at the edge only when it retu
 | Search | `/api/market/search` | 30s |
 | Risk | `/api/market/risk/[mint]` | 5 min |
 | Holders | `/api/market/holders/[mint]` | 10 min |
+| Token lists | `/api/market/list` (new 5s, verified 10 min, others 6s), `/api/market/tokens` | 6s |
+| Chart candles | `/api/market/chart` | 3s on our own index, otherwise per timeframe |
+| Token icons | `/api/market/icon/[mint]` | 1 day in the browser, 7 days at the CDN |
+| Callerboard | `/api/leaders/callers` 15s · `/api/leaders/trades` 30s · `/api/leaders/referrals` 30s | |
+| Points board | `/api/points` | 30s signed out; `no-store` signed in |
+| Profiles (search, wallet lookup, badges) | `/api/profile` | 10–60s (public fields only) |
+| News | `/api/news` | 2–5 min |
+| GIF search | `/api/gifs` | 5 min |
+| Transparency | `/api/transparency` | 2 min |
 | Feed, signed out | `/api/posts` | 3s at the CDN, `Vary: Authorization` |
 | Feed, signed in | `/api/posts` | Public part shared in server memory for 4s; only your likes/reposts and your own calls' volume are read per request |
 | Uploaded photos/videos | Supabase Storage | Supabase's own CDN |

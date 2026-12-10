@@ -474,7 +474,7 @@ function perpModal(o={}){let mk='SOL',side='long',lev=10,hz='7 days';const CD={m
   const setLev=v=>{lev=Math.max(1,Math.min(100,Math.round(v)));$('#plev',m).value=lev;$('#plev',m).style.setProperty('--v',(lev-1)/99*100+'%');$('#plevv',m).textContent=lev+'x';m.querySelectorAll('[data-lv]').forEach(x=>x.classList.toggle('on',+x.dataset.lv===lev));check()};
   $('#plev',m).oninput=e=>setLev(+e.target.value);m.querySelectorAll('[data-lv]').forEach(b=>b.onclick=()=>setLev(+b.dataset.lv));setLev(lev);
   m.querySelectorAll('[data-hz]').forEach(b=>b.onclick=()=>{hz=b.dataset.hz;m.querySelectorAll('[data-hz]').forEach(x=>x.classList.toggle('on',x===b))});
-  tx.addEventListener('input',check);const iv=setInterval(()=>{if(!go.isConnected)return clearInterval(iv);m.querySelectorAll('[data-ppx]').forEach(el=>{const p=perpPx(el.dataset.ppx);if(p)el.textContent=fmtPrice(p)});if(go.disabled)check();else info()},2000);check();
+  tx.addEventListener('input',check);const iv=setInterval(()=>{if(!go.isConnected)return clearInterval(iv);if(document.hidden)return;m.querySelectorAll('[data-ppx]').forEach(el=>{const p=perpPx(el.dataset.ppx);if(p)el.textContent=fmtPrice(p)});if(go.disabled)check();else info()},2000);check();
   go.onclick=()=>{const px=perpPx(mk),L=side==='long',tg=num('#ptg'),st=num('#pst'),err=$('#cerr',m);
    if(tg&&(L?tg<=px:tg>=px))return err.textContent=`Target must be ${L?'above':'below'} the current price of ${fmtPrice(px)}.`;
    if(st&&(L?st>=px:st<=px))return err.textContent=`Stop must be ${L?'below':'above'} the current price of ${fmtPrice(px)}.`;
@@ -1610,7 +1610,7 @@ setInterval(()=>{if(currentRoute()==='token'&&!document.hidden)tnavLbl()},2000);
 function trdAges(){document.querySelectorAll('#trdbody [data-ts]').forEach(e=>e.textContent=agoTxt(+e.dataset.ts));
  const l=document.getElementById('trdlive');if(l){const stale=!TRD.ok||Date.now()-TRD.ok>8000;l.classList.toggle('stale',stale);const s=l.querySelector('span');if(s)s.textContent=stale?'Reconnecting':'Live'}}
 function trdTick(){const b=document.getElementById('trdbody'),t=T[TRD.key];if(!b||!t){trdStop();return}
- if(!t.pool||!b.offsetParent||TRD.busy||Date.now()-(TRD.last||0)<(PERK().liveSpeed>1?1000:2000)){trdAges();return}
+ if(!t.pool||!b.offsetParent||document.hidden||TRD.busy||Date.now()-(TRD.last||0)<(PERK().liveSpeed>1?1000:2000)){trdAges();return}
  TRD.busy=1;TRD.last=Date.now();const mint=t.mint||t.key;
  fetch(`/api/market/trades?pool=${encodeURIComponent(t.pool)}&mint=${encodeURIComponent(mint)}`).then(r=>r.ok?r.json():null).then(j=>{
   if(!j||!Array.isArray(j.trades))return;TRD.ok=Date.now();const now=Date.now(),mcNow=mcap(t),pNow=t.price;
