@@ -27,34 +27,41 @@ import {
 } from '@meteora-ag/dynamic-bonding-curve-sdk';
 import { CpAmm } from '@meteora-ag/cp-amm-sdk';
 
-const RPC = process.env.RPC || 'https://api.devnet.solana.com';
-if (/mainnet/i.test(RPC) || process.env.NETWORK === 'mainnet') { console.error('This is the devnet rehearsal. It will not run on mainnet.'); process.exit(1); }
+// MAINNET_TEST=1 runs the same steps on mainnet with a throwaway test token (never the real $CALL).
+const MAIN = process.env.MAINNET_TEST === '1';
+const RPC = process.env.RPC || (MAIN ? '' : 'https://api.devnet.solana.com');
+if (MAIN && !/^https:\/\//.test(RPC)) { console.error('Mainnet test needs your Helius mainnet RPC: set RPC=https://mainnet.helius-rpc.com/?api-key=... first.'); process.exit(1); }
+if (MAIN && /devnet/i.test(RPC)) { console.error('MAINNET_TEST=1 but RPC points at devnet.'); process.exit(1); }
+if (!MAIN && (/mainnet/i.test(RPC) || process.env.NETWORK === 'mainnet')) { console.error('This is the devnet rehearsal. Use MAINNET_TEST=1 for the mainnet test token.'); process.exit(1); }
 
 // ---- launch settings (the real ones; only the market caps are shrunk for devnet) ----
-const NAME = 'Callit', SYMBOL = 'CALL';
-const URI = process.env.URI || 'https://raw.githubusercontent.com/SolCallit/call-it/meteora-devnet-dryrun/scripts/meteora-dryrun/call-metadata.json';
+// The mainnet test token is labelled as a test so nobody mistakes it for $CALL. The real launch gets its own script.
+const NAME = MAIN ? 'Callit Launch Test' : 'Callit', SYMBOL = MAIN ? 'CTEST' : 'CALL';
+const URI = MAIN ? 'https://raw.githubusercontent.com/SolCallit/call-it/meteora-devnet-dryrun/scripts/meteora-dryrun/ctest-metadata.json'
+  : (process.env.URI || 'https://raw.githubusercontent.com/SolCallit/call-it/meteora-devnet-dryrun/scripts/meteora-dryrun/call-metadata.json');
 const SUPPLY = 1_000_000_000;
 const AIRDROP = 400_000_000;                                  // 40% → community airdrop, locked inside the curve
-const START_MC = Number(process.env.START_MC || 2);         // market cap at launch, in SOL
-const GRAD_MC = Number(process.env.GRAD_MC || 10);          // market cap at graduation, in SOL
-const FEE_MIN = Number(process.env.FEE_MIN || 10);           // anti-sniper window in minutes (mainnet plan: 60)
+const START_MC = Number(process.env.START_MC || (MAIN ? 0.5 : 2));         // market cap at launch, in SOL
+const GRAD_MC = Number(process.env.GRAD_MC || (MAIN ? 2.5 : 10));          // market cap at graduation, in SOL
+const FEE_MIN = Number(process.env.FEE_MIN || (MAIN ? 3 : 10));           // anti-sniper window in minutes (mainnet plan: 60)
 const START_FEE_BPS = 5000, END_FEE_BPS = 100;               // 50% at the first second → 1% after the window
 const UNLOCK_AFTER_GRAD_SEC = Number(process.env.UNLOCK_SEC || 60); // airdrop supply unlocks this long after graduation
 
 const conn = new Connection(RPC, 'confirmed');
 const client = new DynamicBondingCurveClient(conn, 'confirmed');
 const sol = (l) => (Number(l) / LAMPORTS_PER_SOL).toFixed(4);
-const tx = (s) => `https://solscan.io/tx/${s}?cluster=devnet`;
-const acc = (a) => `https://solscan.io/account/${a}?cluster=devnet`;
+const CL = MAIN ? '' : '?cluster=devnet';
+const tx = (s) => `https://solscan.io/tx/${s}${CL}`;
+const acc = (a) => `https://solscan.io/account/${a}${CL}`;
 const send = (t, signers) => sendAndConfirmTransaction(conn, t, signers, { commitment: 'confirmed' });
-const STATE = 'wallet/rehearsal-state.json';
+const STATE = MAIN ? 'wallet/mainnet-test-state.json' : 'wallet/rehearsal-state.json';
 const loadState = () => (fs.existsSync(STATE) ? JSON.parse(fs.readFileSync(STATE, 'utf8')) : {});
 const saveState = (s) => fs.writeFileSync(STATE, JSON.stringify(s, null, 2));
 const need = (s, k) => { if (!s[k]) { console.error(`Run "node rehearsal.mjs launch" first.`); process.exit(1); } return new PublicKey(s[k]); };
 
 function wallet() {
   fs.mkdirSync('wallet', { recursive: true });
-  const f = 'wallet/launch.json';
+  const f = MAIN ? 'wallet/mainnet-test.json' : 'wallet/launch.json';
   if (!fs.existsSync(f)) fs.writeFileSync(f, JSON.stringify(Array.from(Keypair.generate().secretKey)));
   return Keypair.fromSecretKey(Uint8Array.from(JSON.parse(fs.readFileSync(f, 'utf8'))));
 }
@@ -104,14 +111,17 @@ const bal = await conn.getBalance(me.publicKey).catch(() => 0);
 
 if (step === 'wallet') {
   console.log('Launch wallet:', me.publicKey.toBase58());
-  console.log('Balance:', sol(bal), 'devnet SOL');
-  if (bal < 0.5 * LAMPORTS_PER_SOL) console.log('\nFund it: open https://faucet.solana.com , pick Devnet, paste the address above, request 5 SOL (twice if you can).');
+  console.log('Network:', MAIN ? 'MAINNET (test token CTEST)' : 'devnet');
+  console.log('Balance:', sol(bal), MAIN ? 'SOL' : 'devnet SOL');
+  if (MAIN && bal < 0.75 * LAMPORTS_PER_SOL) console.log('\nFund it: send 0.75 SOL from your own wallet to the address above. Most of it comes back when you sell CTEST after graduation.');
+  if (!MAIN && bal < 0.5 * LAMPORTS_PER_SOL) console.log('\nFund it: open https://faucet.solana.com , pick Devnet, paste the address above, request 5 SOL (twice if you can).');
   console.log('Treasury (gets trading fees):', TREASURY.toBase58(), TREASURY.equals(me.publicKey) ? '(same as launch wallet; set TREASURY=... to change)' : '');
 }
 
 else if (step === 'plan') {
   const c = curve();
   const th = Number(c.migrationQuoteThreshold) / LAMPORTS_PER_SOL;
+  console.log(MAIN ? `MAINNET TEST: ${NAME} ($${SYMBOL}), not $CALL` : 'Devnet rehearsal');
   console.log(`Supply ${SUPPLY.toLocaleString()} ${SYMBOL}`);
   console.log(`  Airdrop, locked, never sold: ${AIRDROP.toLocaleString()} (40%)`);
   console.log(`  Team: 0`);
@@ -136,6 +146,7 @@ else if (step === 'launch') {
   console.log('2/2 $CALL is live and trading', tx(sig2));
   console.log('\nToken (contract address):', mint.publicKey.toBase58(), acc(mint.publicKey.toBase58()));
   console.log('Bonding curve:', pool.toBase58());
+  if (MAIN) console.log('Chart: https://jup.ag/tokens/' + mint.publicKey.toBase58());
   console.log('Launch cost:', sol(bal - (await conn.getBalance(me.publicKey))), 'SOL · SOL the team put in: 0');
 }
 

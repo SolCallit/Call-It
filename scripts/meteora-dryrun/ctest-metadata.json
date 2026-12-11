@@ -1,0 +1,7 @@
+{
+  "name": "Callit Launch Test",
+  "symbol": "CTEST",
+  "description": "TEST TOKEN. Not $CALL. Used once to test the $CALL launch steps on mainnet. Do not buy.",
+  "image": "https://callit.buzz/icon-512.png",
+  "external_url": "https://callit.buzz"
+}
