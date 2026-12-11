@@ -21,6 +21,7 @@ export type OrderParams = {
   priorityFeeLamports?: number; // speed setting (treated as a max cap)
   jitoTipLamports?: number; // front-running protection
   feeBps?: number; // Callit's fee for this trader (Premium pays less); defaults to JUPITER_REFERRAL_FEE_BPS
+  noReferral?: boolean; // Callit's own swaps (payout wallet refills) never charge Callit's fee
 };
 
 export type JupiterOrder = {
@@ -73,7 +74,7 @@ export async function getOrder(p: OrderParams): Promise<JupiterOrder> {
   const envFee = (process.env.JUPITER_REFERRAL_FEE_BPS || '').trim();
   // A Premium rate can only lower the fee, never raise it, and never below 1 bps (0 = Jupiter rejects the pair).
   const referralFee = p.feeBps != null && /^\d+$/.test(envFee) ? String(Math.max(1, Math.min(Number(envFee), Math.round(p.feeBps)))) : envFee;
-  const withFee = !!referralAccount && /^\d+$/.test(referralFee);
+  const withFee = !p.noReferral && !!referralAccount && /^\d+$/.test(referralFee);
 
   const call = async (fee: boolean) => {
     const q = new URLSearchParams(qs);

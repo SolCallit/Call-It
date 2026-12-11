@@ -5,6 +5,10 @@
     {
       "path": "/api/cron/payouts",
       "schedule": "0 18 * * *"
+    },
+    {
+      "path": "/api/cron/refill",
+      "schedule": "17 * * * *"
     }
   ],
   "regions": [
