@@ -2014,3 +2014,4 @@ body{--pg:color-mix(in srgb,var(--text) 5%,var(--bg))}
 .lnn{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--bg2);font:800 12px var(--body)}
 .lnck{margin-top:8px;line-height:1.9;font-size:13.5px}
 .lnlog{margin-top:8px;display:grid;gap:6px;font-size:13px;max-height:280px;overflow:auto}.lnlog a{color:var(--hi)}
+.lnrow .grow{flex:1;min-width:0}.lnrow>b,.lnrow .grow>b{display:block}
