@@ -29,15 +29,25 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  * The payout wallet's key, from PAYOUT_WALLET_SECRET (base58 like Phantom's "Export private key",
  * or the [12,34,...] array a Solana CLI keypair file holds). Use a fresh wallet that only holds payout SOL.
  */
+/** The payout wallet's 64 secret bytes (null = not set or unreadable). Server only, never logged. */
+export function payoutSecret(): Uint8Array | null {
+  const raw = (process.env.PAYOUT_WALLET_SECRET || '').trim().replace(/^["']|["']$/g, '');
+  if (!raw) return null;
+  try {
+    const bytes = raw.startsWith('[') ? new Uint8Array(JSON.parse(raw) as number[]) : new Uint8Array(getBase58Encoder().encode(raw));
+    return bytes.length === 64 ? bytes : null;
+  } catch {
+    return null;
+  }
+}
+
 let signerP: Promise<KeyPairSigner | null> | null = null;
 export function payoutSigner(): Promise<KeyPairSigner | null> {
   if (signerP) return signerP;
   signerP = (async () => {
-    const raw = (process.env.PAYOUT_WALLET_SECRET || '').trim().replace(/^["']|["']$/g, '');
-    if (!raw) return null;
+    const bytes = payoutSecret();
+    if (!bytes) return null;
     try {
-      const bytes = raw.startsWith('[') ? new Uint8Array(JSON.parse(raw) as number[]) : new Uint8Array(getBase58Encoder().encode(raw));
-      if (bytes.length !== 64) return null;
       return await createKeyPairSignerFromBytes(bytes);
     } catch {
       return null;

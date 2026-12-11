@@ -3,6 +3,7 @@ import { requireAdmin } from '@/lib/db/admin';
 import { json } from '@/lib/db/me';
 import { isPaused, paidLast24h, payoutIssue, payoutSigner, resolvePending, solPrice, walletLamports } from '@/lib/payouts/payout';
 import { PAYOUT } from '@/lib/fees/model';
+import { lastRefill, referralStatus, runRefill, setupReferral, REFILL } from '@/lib/payouts/refill';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -34,6 +35,8 @@ export async function GET(req: Request) {
     ready: true, paused, issue: await payoutIssue(paused), switchOn: process.env.PAYOUTS_ON === '1',
     wallet: signer?.address ?? null, sol, solUsd: sol != null && price ? sol * price : null,
     owed, earned24h: (e24 || []).reduce((s: number, r: { usd: number }) => s + Number(r.usd), 0),
+    referral: await referralStatus().catch((e) => ({ error: (e as Error).message })),
+    refill: { auto: process.env.AUTO_REFILL === '1', floatUsd: REFILL.floatUsd(), treasury: (process.env.TREASURY_WALLET || '').trim() || null, last: await lastRefill(db) },
     paid24h: await paidLast24h(db), dailyCap: Number.isFinite(PAYOUT.dailyCapUsd()) ? PAYOUT.dailyCapUsd() : null, minUsd: PAYOUT.minUsd(), maxClaim: Number.isFinite(PAYOUT.maxPerClaimUsd()) ? PAYOUT.maxPerClaimUsd() : null,
     claims: (claims || []).map((c) => {
       const x = c as unknown as { profiles: { handle: string } | null; lamports: number | null } & Record<string, unknown>;
@@ -47,6 +50,11 @@ export async function POST(req: Request) {
   const a = await requireAdmin(req);
   if (a instanceof NextResponse) return a;
   const b = (await req.json().catch(() => ({}))) as { action?: string };
+  // Payout wallet becomes the Jupiter referral owner, then claim → swap to SOL → sweep the rest to treasury.
+  if (b.action === 'setup_referral') {
+    try { return json({ ok: true, ...(await setupReferral()) }); } catch (e) { return json({ error: (e as Error).message }, 400); }
+  }
+  if (b.action === 'refill') return json(await runRefill(a.db));
   if (b.action !== 'pause' && b.action !== 'resume') return json({ error: 'invalid_action' }, 400);
   const { error } = await a.db.from('app_kv').upsert({ k: 'payouts_paused', v: b.action === 'pause' ? '1' : '0', updated_at: new Date().toISOString() });
   if (error) return json({ error: 'db_write', detail: error.message }, 500);
