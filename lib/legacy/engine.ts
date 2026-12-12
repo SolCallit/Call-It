@@ -736,7 +736,7 @@ function swapSettings(){const P0=[0,.5,1,3],st={slip:S.slip||0,speed:SWS.speed,m
  <div class="ssec"><b>Speed</b>${seg('speed',[['auto','Auto'],['fast','Fast'],['turbo','Turbo'],['ultra','Ultra']],st.speed)}<p class="hint">Faster adds a priority fee (up to 0.0001, 0.001 or 0.005 SOL) so swaps land when Solana is busy.</p></div>
  <div class="ssec"><b>Front-running protection</b>${seg('mev',[['1','On'],['0','Off']],st.mev?'1':'0')}<p class="hint">Sends your swap through Jito with a tip so bots can't jump ahead of your buy.</p>
   <label class="solin ssin"><span class="hint">Tip</span><input id="stip" class="num" inputmode="decimal" value="${esc(SWS.tip)}" ${st.mev?'':'disabled'} aria-label="Tip amount in SOL"><span class="muted">SOL</span></label></div>
- ${PRIVATE_SWAP_SOON?`<div class="ssec"><b>${ic('lock',14)} Private swap <span class="pvsoonb">Coming soon</span></b><p class="hint">Swap without your buys and sells being tied to your wallet, through Helius Privacy Rings. Costs a small extra fee when it goes live.</p></div>`:''}
+ ${PRIVATE_SWAP_SOON?`<div class="ssec"><b>${ic('lock',14)} Private swap <span class="pvsoonb">Coming soon</span></b><p class="hint">Swap without your buys and sells being tied to your wallet. Costs a small extra fee when it goes live.</p></div>`:''}
  <div class="err" id="sserr"></div><button class="btn primary block" id="ssave">Save settings</button>`,
  m=>{m.querySelectorAll('.sset').forEach(g=>g.onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;g.querySelectorAll('button').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-checked',x===b)});const k=g.dataset.k,v=b.dataset.v;
    if(k==='slip'){st.slip=+v;$('#sslip',m).value=''}else if(k==='speed')st.speed=v;else{st.mev=v==='1';$('#stip',m).disabled=!st.mev}});
@@ -3824,7 +3824,7 @@ function tourStage(k){
   const g=(CH.disc||[]).slice(0,3);return `<div class="tv tv-real tv-chat" data-spot=".chgcard .btn">${g.length?tourSafe(()=>g.map(chDiscCard).join('')):'<div class="chskel"></div><div class="chskel"></div><div class="chskel"></div>'}</div>`}
  return `<div class="tv tv-real tv-pv" data-spot=".pvseg .on"><div class="card"><h3 style="margin:0 0 12px">Withdraw</h3>
   <div class="seg pvseg"><button>Standard</button><button class="on">${ic('lock',14)} Private</button></div>
-  <div class="seg pvrail" style="margin:12px 0"><button class="on">Helius Rings</button><button>Privacy Cash</button></div>
+  ${hxOn()?`<div class="seg pvrail" style="margin:12px 0"><button class="on">Helius Rings</button><button>Privacy Cash</button></div>`:''}
   <div class="field"><label>To address</label><div class="input tvaddr">${ic('eye',15)}<span>Hidden on-chain</span></div></div>
   <button class="btn primary block" style="margin-top:12px">${ic('lock',15)} Withdraw privately</button></div></div>`}
 /* Pulsing spotlight on the key control, like a finger about to tap it. */
